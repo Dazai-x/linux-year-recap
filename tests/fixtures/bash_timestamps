@@ -1,0 +1,12 @@
+ls
+#1767225600
+git push
+#1767225700
+sudo apt update && sudo apt upgrade
+#1767225800
+cat <<EOF > hosts
+reboot
+EOF
+#1767225900
+date
+uptime

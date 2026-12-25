@@ -1,0 +1,8 @@
+Get-ChildItem -Force
+winget install Git.Git
+wsl -d Ubuntu
+1..3 | ForEach-Object {`
+  git fetch`
+}
+cls
+.\build.ps1 -Release

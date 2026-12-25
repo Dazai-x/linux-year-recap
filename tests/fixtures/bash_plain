@@ -1,0 +1,12 @@
+ls -la
+cd /var/log
+git commit -m "one; two | three"
+sudo pacman -Syu
+cat x | grep y
+NODE_ENV=production node server.js
+cat <<EOF > notes
+rm -rf everything
+EOF
+for f in a b; do echo $f; done
+docker run -it \
+  alpine sh

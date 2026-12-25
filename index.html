@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Linux year recap</title>
+  <meta name="description" content="Turn your shell history into a shareable card. Works with bash, zsh, fish, PowerShell and WSL. It runs in your browser and nothing is uploaded.">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#07080d">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+  <canvas id="room" aria-hidden="true"></canvas>
+
+  <main>
+    <section class="stage" aria-labelledby="name">
+      <header>
+        <h1 id="name">Linux year recap</h1>
+        <p>Your shell history as a card worth posting. Linux, WSL and Windows. It never leaves this tab.</p>
+      </header>
+      <div class="view">
+        <canvas id="card" role="img" aria-labelledby="cardLabel" aria-describedby="cardText"></canvas>
+        <span id="cardLabel" class="sr">Preview of your card</span>
+        <pre id="cardText" class="sr"></pre>
+      </div>
+      <div class="actions">
+        <button id="export" class="main" type="button">Export card</button>
+        <button id="replay" type="button">Replay</button>
+      </div>
+    </section>
+
+    <section class="sheet" aria-label="Options">
+      <nav id="tabs" aria-label="Option groups">
+        <a href="#history">History</a><a href="#systems">System</a><a href="#window">Window</a><a href="#you">You</a><a href="#commands">Commands</a>
+      </nav>
+      <div class="scroll" id="scroll" tabindex="-1">
+
+        <section id="history">
+          <h2>Your history</h2>
+          <ul id="sources"></ul>
+          <div class="load">
+            <label class="button main" id="drop"><input id="file" type="file" multiple><span id="fileLabel">Choose a history file</span></label>
+            <label for="paste" class="sr">Paste your history</label>
+            <textarea id="paste" rows="1" placeholder="or paste it here" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-gramm="false"></textarea>
+          </div>
+          <button id="read" type="button" hidden>Read this text</button>
+          <p id="status" class="status" role="status"></p>
+          <button id="forget" class="link" type="button" hidden>Forget everything and start over</button>
+
+          <details>
+            <summary>Where do I find it?</summary>
+            <fieldset id="platform" class="seg"><legend class="sr">Your system</legend></fieldset>
+            <div class="help" data-os="linux">
+              <p>bash writes its history when you close the terminal. To save this session now, run:</p>
+              <code>history -a</code>
+              <p>Then choose one of these. Press <kbd>Ctrl</kbd> <kbd>H</kbd> in the file chooser to see hidden files.</p>
+              <code>~/.bash_history</code><code>~/.zsh_history</code><code>~/.local/share/fish/fish_history</code>
+            </div>
+            <div class="help" data-os="wsl">
+              <p>In your WSL terminal, open your home folder in Explorer. Then drag <b>.bash_history</b> or <b>.zsh_history</b> onto this page.</p>
+              <code>history -a; cd ~ &amp;&amp; explorer.exe .</code>
+              <p>Add your PowerShell history too, and both end up on one card.</p>
+            </div>
+            <div class="help" data-os="windows">
+              <p>PowerShell keeps everything in one file. This opens its folder. Drag <b>ConsoleHost_history.txt</b> onto this page.</p>
+              <code>explorer (Split-Path (Get-PSReadLineOption).HistorySavePath)</code>
+              <p>Command Prompt forgets when it closes. Run this in the open window, then copy the result and paste it above.</p>
+              <code>doskey /history</code>
+            </div>
+            <div class="help" data-os="mac">
+              <p>Press <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>.</kbd> in the file chooser to see hidden files, then choose:</p>
+              <code>~/.zsh_history</code>
+            </div>
+            <p class="help" data-os="linux wsl">bash saves no dates by default. For a better card next year, add this to <b>~/.bashrc</b>:</p>
+            <code class="help" data-os="linux wsl">HISTTIMEFORMAT="%F %T " HISTSIZE=-1 HISTFILESIZE=-1</code>
+          </details>
+          <p id="offline" class="hint" hidden>Ready offline. You can disconnect before you load anything.</p>
+        </section>
+
+        <section id="systems">
+          <h2>System</h2>
+          <p id="systemHint" class="hint"></p>
+          <h3>Linux</h3>
+          <div id="linux" class="tiles" role="group" aria-label="Linux distros"></div>
+          <h3>Windows</h3>
+          <div id="windows" class="tiles" role="group" aria-label="Windows versions"></div>
+          <label class="check" id="wslBox"><input id="wsl" type="checkbox"> My Linux runs in WSL</label>
+          <div id="mergeBox">
+            <fieldset id="style" class="picks"><legend>How they merge</legend></fieldset>
+            <div id="shares"></div>
+            <div class="row">
+              <button id="swap" type="button">Swap order</button>
+              <button id="reseed" type="button">New glitch</button>
+            </div>
+          </div>
+        </section>
+
+        <section id="window">
+          <h2>Window</h2>
+          <fieldset id="frame" class="picks frames"><legend class="sr">Window style</legend></fieldset>
+          <fieldset id="shape" class="seg"><legend>Shape</legend></fieldset>
+          <fieldset id="condition" class="seg"><legend>Condition</legend></fieldset>
+          <fieldset id="glass" class="seg"><legend>Glass</legend></fieldset>
+          <fieldset id="phosphor" class="seg"><legend>Colour</legend></fieldset>
+          <fieldset id="font" class="seg"><legend>Font</legend></fieldset>
+          <label class="check"><input id="effects" type="checkbox"> Scanlines and glow</label>
+          <fieldset id="backdrop" class="seg"><legend>Page background</legend></fieldset>
+        </section>
+
+        <section id="you">
+          <h2>You</h2>
+          <label class="field">Username
+            <input id="user" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false">
+          </label>
+          <label class="field" id="yearField">Year
+            <select id="year"></select>
+          </label>
+          <label class="check" id="undatedBox"><input id="undated" type="checkbox"> <span id="undatedLabel"></span></label>
+          <fieldset id="shells" class="seg"><legend>Shell</legend></fieldset>
+          <label class="field">Title
+            <select id="title"></select>
+          </label>
+          <p id="why" class="hint"></p>
+          <div class="row spread">
+            <label class="check"><input id="roastOn" type="checkbox" checked> Roast me</label>
+            <button id="roastNext" type="button">Another roast</button>
+          </div>
+        </section>
+
+        <section id="commands">
+          <h2>Commands</h2>
+          <label class="field tall">Command of the year
+            <select id="best"></select>
+          </label>
+          <p id="pickHint" class="hint"></p>
+          <label for="find" class="sr">Find a command</label>
+          <input id="find" type="text" placeholder="Find a command" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <ul id="list"></ul>
+          <button id="unpick" class="link" type="button" hidden>Back to the five most used</button>
+          <p class="hint">Hidden commands stay off the card, and titles and roasts ignore them. Only names are ever kept, never arguments or paths.</p>
+        </section>
+
+        <footer>
+          <p>Not affiliated with any distro or with Microsoft. Logos come from <a href="https://github.com/fastfetch-cli/fastfetch">fastfetch</a> (MIT). <a href="/licenses.txt">Licences</a></p>
+          <p>No trackers, no cookies, no uploads. The browser blocks this page from sending data in the background.</p>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <div id="dropOver" hidden><strong>Drop your history file</strong></div>
+
+  <dialog id="dialog" aria-labelledby="h-export">
+    <h2 id="h-export">Your card</h2>
+    <fieldset id="format" class="seg"><legend class="sr">Format</legend></fieldset>
+    <p class="hint">This is all you share. Check it before you post it.</p>
+    <div class="shot">
+      <img id="shot" alt="Your finished card">
+      <div id="filming" hidden><label for="progress">Filming your card</label><progress id="progress" max="1" value="0"></progress></div>
+    </div>
+    <div class="row">
+      <button id="share" class="main" type="button" hidden>Share</button>
+      <a id="download" class="button main">Download</a>
+      <a id="post" class="button" target="_blank" rel="noopener noreferrer">Post on X</a>
+      <button id="copy" type="button">Copy image</button>
+      <button id="close" type="button">Close</button>
+    </div>
+    <p id="exportStatus" class="status" role="status"></p>
+  </dialog>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

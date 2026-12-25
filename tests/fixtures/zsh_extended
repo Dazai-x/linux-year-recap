@@ -1,0 +1,9 @@
+: 1767225600:0;ls
+: 1767225601:12;sudo nmap -sV 10.0.0.0/24
+: 1767225602:3;make && make install
+: 1767225603:0;for f in a b; do\
+cat $f\
+done
+: 1767225604:0;docker run \\
+ --rm alpine
+: 1767225605:0;echo "a:1;b"; date
