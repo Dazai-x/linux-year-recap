@@ -1,4 +1,4 @@
-// The promises in the README, checked against the source.
+// The promises in docs/PRIVACY.md, checked against the source.
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
