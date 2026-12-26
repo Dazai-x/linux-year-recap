@@ -3,7 +3,7 @@
 // the server accepts.
 
 export const DISTROS = {
-  arch: 'Arch', omarchy: 'Omarchy', ubuntu: 'Ubuntu', debian: 'Debian', fedora: 'Fedora', kali: 'Kali',
+  arch: 'Arch', omarchy: 'Omarchy', ubuntu: 'Ubuntu', xubuntu: 'Xubuntu', debian: 'Debian', fedora: 'Fedora', kali: 'Kali',
   linuxmint: 'Mint', manjaro: 'Manjaro', endeavouros: 'EndeavourOS', cachyos: 'CachyOS', nixos: 'NixOS',
   gentoo: 'Gentoo', pop: 'Pop!_OS', opensuse: 'openSUSE', void: 'Void', alpine: 'Alpine', parrot: 'Parrot',
   zorin: 'Zorin', garuda: 'Garuda', nobara: 'Nobara', steamos: 'SteamOS', pikaos: 'PikaOS', vanilla: 'Vanilla OS',

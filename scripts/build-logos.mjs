@@ -18,6 +18,8 @@ const DISTROS = [
   ['arch', 'Arch'],
   ['omarchy', 'Omarchy'],
   ['ubuntu', 'Ubuntu'],
+  // Its own blue is too dark for a dark screen.
+  ['xubuntu', 'Xubuntu', { accent: 'blue', colors: ['blue', 'default'] }],
   ['debian', 'Debian'],
   ['fedora', 'Fedora'],
   ['kali', 'Kali'],

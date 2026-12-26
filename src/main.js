@@ -13,6 +13,7 @@ import { cleanTitle, earnedTitles, TITLES } from './core/persona.js';
 import { roasts } from './core/roasts.js';
 import { collect, LEAST, season, toHash } from './core/share.js';
 import { computeStats, defaultYear, guessDistro, listYears } from './core/stats.js';
+import { cleanWm, guessWm, WMS } from './core/wm.js';
 import { Room } from './room.js';
 import { SITE, SITE_URL } from './site.js';
 import { drawDiagram } from './ui/diagram.js';
@@ -41,6 +42,8 @@ const state = {
   best: null, // the command of the year. null means work it out
   user: 'tux',
   shells: ['zsh'],
+  wm: 'auto', // a name, '' for none, or auto to guess it
+  ownWm: '', // typed by hand. Wins over the list
   systems: ['arch', 'kali'],
   wsl: false,
   shares: [50, 50],
@@ -94,10 +97,13 @@ function think() {
   const titles = earnedTitles(stats, { linux: logos.length - windows, windows, wsl: state.wsl });
   const own = cleanTitle(state.ownTitle).trim();
   const chosen = titles.find((t) => t.title === state.title);
+  const wmGuess = guessWm(stats, state.systems) ?? (state.demo && windows < logos.length ? 'Hyprland' : null);
   now = {
     titles,
     title: own || state.title || titles[0].title,
     why: own ? 'Your own title. Nobody can argue with it.' : state.title && !chosen ? 'You picked this one yourself. No questions asked.' : (chosen ?? titles[0]).why,
+    wmGuess,
+    wm: cleanWm(state.ownWm).trim() || (state.wm === 'auto' ? wmGuess ?? '' : state.wm),
     awards: judge(stats, logos),
     tools: toolkit(stats),
     period: state.year ?? (facts.years.length ? 'all' : 'recent'),
@@ -113,7 +119,7 @@ function sceneFor(more = {}) {
   return buildScene({
     page, stats, awards: now.awards, logos, merged: merge(), title: now.title,
     roast: state.roastOn ? lines[state.roast % lines.length] : null,
-    who: { user: state.user, shells: state.shells, wsl: state.wsl, period: now.period },
+    who: { user: state.user, shells: state.shells, wm: now.wm, wsl: state.wsl, period: now.period },
     tools: state.edition ? now.tools : null, link: SITE,
     colors: state.colors, frame: state.frame, shape: state.shape, fisheye: state.glass === 'fisheye', wear: state.condition,
     font: state.font ?? undefined, effects: state.effects ?? undefined,
@@ -388,6 +394,9 @@ function drawControls() {
   $('undated').checked = state.undated;
   $('undatedLabel').textContent = `Also count ${fmt(facts.undated)} commands that have no date`;
   for (const box of $('shells').querySelectorAll('input')) box.checked = state.shells.includes(box.value);
+  $('wm').options[0].textContent = now.wmGuess ? `Guess: ${now.wmGuess}` : 'Guess: nothing found';
+  $('wm').value = state.wm;
+  $('wm').disabled = Boolean(cleanWm(state.ownWm).trim());
   const { awards } = now;
   $('awardCount').textContent = `Achievements: ${awards.earned.length} of ${awards.list.length}, ${awards.rank.toLowerCase()} card`;
   $('awards').replaceChildren(...[...awards.earned, ...awards.list.filter((a) => !a.earned)].map((a) => make('li', { className: a.earned ? 'got' : '' }, make('b', { textContent: a.name }), make('small', { textContent: a.earned ? a.tier : `${a.tier}, locked` }), make('span', { textContent: a.how }))));
@@ -664,6 +673,9 @@ function typed(id, clean, key) {
 $('user').value = state.user;
 typed('user', cleanUser, 'user');
 typed('ownTitle', cleanTitle, 'ownTitle');
+typed('ownWm', cleanWm, 'ownWm');
+$('wm').append(make('option', { value: 'auto' }), make('option', { value: '', textContent: 'Leave it out' }), ...Object.entries(WMS).map(([label, list]) => make('optgroup', { label }, ...list.map((name) => make('option', { value: name, textContent: name })))));
+$('wm').addEventListener('change', (e) => choose('wm', e.target.value));
 $('year').addEventListener('change', (e) => {
   state.year = e.target.value ? Number(e.target.value) : null;
   state.roast = 0;

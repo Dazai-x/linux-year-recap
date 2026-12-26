@@ -120,6 +120,7 @@ textarea { padding: 9px 11px; resize: none; display: block; }
 .spread { justify-content: space-between; align-items: center; }
 .hint { color: var(--grey); text-wrap: pretty; }
 .with { display: grid; grid-template-columns: 1fr auto; gap: 14px; }
+.with.one { grid-template-columns: 1fr; }
 .field + .with { margin: -6px 0 0 104px; }
 .status:empty { display: none; }
 .status.bad { padding: 10px 13px; background: #ffd9cc; box-shadow: var(--edge); }
@@ -320,7 +321,7 @@ progress::-moz-progress-bar { background: var(--light); }
   .load { grid-template-columns: 1fr; }
   .seg legend { flex-basis: 100%; }
   .seg legend.sr { flex-basis: auto; }
-  .seg label { min-width: 0; padding-inline: 5px; }
+  .seg label { padding-inline: 5px; }
   #colors label { font-size: 18px; }
   #colors label > i { width: 38px; }
   .picks { gap: 14px 12px; }
