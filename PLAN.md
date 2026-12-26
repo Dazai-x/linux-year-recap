@@ -61,7 +61,7 @@ Decisions worth knowing:
 - **Rarity is not a comparison.** Without shared statistics there is nothing honest to compare with, so it adds up achievements. Phase 3 could change that.
 - **Friend links hold everything after the `#`.** Browsers never send that part to a server. A link is still public to whoever sees it, so the page lists exactly what is in it.
 
-## Phase 3: opt-in anonymous stats (built, waiting for review)
+## Phase 3: opt-in anonymous stats (done)
 
 A second page at `/stats/`, the "State of the Terminal": what everyone's terminals look like together. People can compare their own year with it, and add theirs if they want to.
 
@@ -100,7 +100,7 @@ The 50: `git docker podman kubectl ssh scp rsync curl wget vim nvim nano emacs c
 - [x] The `/stats/` page, and the button on the main page
 - [x] Security headers, offline copy and privacy tests for two pages, README
 - [x] Everything together in a local copy of Cloudflare
-- [ ] Review, then merge
+- [x] Review, then merge
 
 ### Before it goes live
 
