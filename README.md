@@ -31,7 +31,9 @@ npm run dev
 
 `npm test` runs the tests and `npm run build` writes the site to `dist/`.
 
-## Deploy to Cloudflare Pages
+## Deploy to Cloudflare
+
+Live at [linux-year-recap.eidx.workers.dev](https://linux-year-recap.eidx.workers.dev/).
 
 Connect the GitHub repository in the Cloudflare dashboard with build command `npm run build` and output directory `dist`. `public/_headers` sets the security headers.
 

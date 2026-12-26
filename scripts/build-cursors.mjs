@@ -63,5 +63,5 @@ function png(rows, scale) {
 await mkdir(OUT, { recursive: true });
 for (const [name, rows] of Object.entries(CURSORS)) {
   await writeFile(join(OUT, `${name}.png`), png(rows, 2));
-  await writeFile(join(OUT, `${name}@2x.png`), png(rows, 4));
+  await writeFile(join(OUT, `${name}-2x.png`), png(rows, 4));
 }

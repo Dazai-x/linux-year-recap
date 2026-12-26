@@ -25,7 +25,11 @@ const offline = {
   enforce: 'post',
   generateBundle(_, bundle) {
     const open = readdirSync('public').filter((f) => !f.startsWith('_'));
-    const files = ['/', ...Object.keys(bundle).filter((f) => f !== 'index.html'), ...open].map((f) => (f === '/' ? f : `/${f}`));
+    // Only the site's own files. A host may add its settings to the bundle.
+    const files = ['/', ...[...Object.keys(bundle).filter((f) => f.startsWith('assets/')), ...open].map((f) => `/${f}`)];
+    // Cloudflare redirects names such as icon@2x.png, and one redirect too many stops the offline copy.
+    const odd = files.filter((f) => !/^[\w./-]+$/.test(f));
+    if (odd.length) this.error(`Use only letters, digits, dots, dashes and underscores in file names: ${odd.join(', ')}`);
     const hash = createHash('sha256');
     for (const f of Object.values(bundle)) hash.update(f.code ?? f.source ?? '');
     for (const f of open) hash.update(readFileSync(`public/${f}`));
