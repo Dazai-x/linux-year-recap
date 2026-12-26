@@ -6,7 +6,7 @@ import { accentOf, COLORS, contrast, inkFor, makePalette } from '../src/card/pal
 import { judge, toolkit } from '../src/core/awards.js';
 import { summarize } from '../src/core/friend.js';
 import { caretAt } from '../src/card/gif.js';
-import { FRAMES, geometry, SHAPES } from '../src/card/frames.js';
+import { FRAMES, geometry, offSwitches, SHAPES } from '../src/card/frames.js';
 import { brandFor, buildScene, cleanUser, FONTS, systemNames } from '../src/card/scene.js';
 import { mergeLogos } from '../src/core/merge.js';
 import { parseHistory } from '../src/core/parse.js';
@@ -177,6 +177,21 @@ test('the cursor always has room of its own after the roast', () => {
       const caret = s.ops.find((o) => o.kind === 'rect' && o.caret);
       const last = s.ops.filter((o) => o.kind === 'text' && o.str?.endsWith('end.')).at(-1);
       assert.ok(caret.x >= last.x + last.str.length * last.adv, `${shape}, ${n} words`);
+    }
+  }
+});
+
+test('every window can be closed: its button lies on the frame, never on the card', () => {
+  for (const frame of Object.keys(FRAMES)) for (const shape of Object.keys(SHAPES)) {
+    const geo = geometry(frame, shape);
+    const [x, y, w, h] = geo.outer;
+    const [, sy, , sh] = geo.screen;
+    const spots = offSwitches(frame, geo);
+    assert.equal(spots.length, frame === 'win11' ? 2 : 1);
+    for (const s of spots) {
+      const r = s.size / 2;
+      assert.ok(s.x - r >= x && s.x + r <= x + w && s.y - r >= y && s.y + r <= y + h, `${frame} ${shape}: on the frame`);
+      assert.ok(FRAMES[frame].crt ? s.y - r > sy + sh : s.y + r <= sy, `${frame} ${shape}: off the card`);
     }
   }
 });

@@ -18,7 +18,8 @@ Turns your shell history into a shareable card that looks like fastfetch on a CR
 - **Looks:** 34 system logos that merge, eight windows, four shapes, seven colour schemes, optional cracks, and a pentester edition that unlocks when the right tools show up
 - **Exports:** PNG as a card, X post, story or wallpaper, and a GIF that types the command, for one page or a tour of all of them
 - **Friends:** a link that holds your numbers after the `#`, which browsers never send to a server, and a README badge as a plain SVG file
-- **A spider:** it walks behind the monitor, peeks over the edge and climbs across the screen, spins webs and swings from your mouse pointer. Click to call it, or pick it up. It has an off switch in the Window section
+- **A spider:** it walks along the top of the monitor, slips behind it and climbs back over, spins webs and swings from your mouse pointer. It stays off the screen.
+- **It really is a window.** The × closes it, and the power button of the CRT switches it off and on. Click to call it, or pick it up. It has an off switch in the Window section
 
 ## Run it
 

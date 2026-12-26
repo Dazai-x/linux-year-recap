@@ -173,13 +173,14 @@ export class CardRenderer {
 
   /**
    * @param scene from buildScene()
-   * @param {{t?: number, width: number, crt?: object, backdrop?: boolean, flicker?: number, jitter?: number, caret?: boolean}} o
+   * @param {{t?: number, width: number, crt?: object, backdrop?: boolean, flicker?: number, jitter?: number, caret?: boolean, lit?: boolean}} o
    *   t: milliseconds since power-on. Leave out for the finished card.
    *   width: output width in pixels.
    *   jitter: 0 to 1, how badly a cracked tube is losing its picture right now.
    *   caret: false while the cursor blinks off.
+   *   lit: false when the tube is off and lights nothing.
    */
-  draw(scene, { t = Infinity, width, crt = LIVE, backdrop = false, flicker = 1, jitter = 0, caret = true }) {
+  draw(scene, { t = Infinity, width, crt = LIVE, backdrop = false, flicker = 1, jitter = 0, caret = true, lit = true }) {
     const { geo, pal } = scene;
     const frame = FRAMES[scene.frame];
     const fx = scene.effects ? crt : { ...crt, ...CLEAN };
@@ -200,11 +201,11 @@ export class CardRenderer {
     };
 
     // The frame never moves, so it is drawn once and reused.
-    const key = JSON.stringify([W, H, scene.frame, scene.fisheye, scene.wear, scene.sticker, scene.brand, pal.glows, pal.accent, scene.pentest, backdrop]);
+    const key = JSON.stringify([W, H, scene.frame, scene.fisheye, scene.wear, scene.sticker, scene.brand, pal.glows, pal.accent, scene.pentest, backdrop, lit]);
     if (key !== this.frameKey || !cache.frame) {
       const c = layer(cache, 'frame', W, H).getContext('2d');
       c.setTransform(k, 0, 0, k, 0, 0);
-      drawFrame(c, scene, geo, glass);
+      drawFrame(c, scene, geo, glass, lit);
       this.frameKey = key;
     }
     const g = canvas.getContext('2d');

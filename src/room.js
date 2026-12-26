@@ -12,8 +12,9 @@ export class Room {
   /**
    * @param {HTMLCanvasElement} canvas
    * @param {MediaQueryList} still prefers-reduced-motion
-   * @param {() => {x: number, y: number, width: number, height: number, right: number, front: number}} card
-   *   where the monitor is, where the room ends on the right, and where the free part of the desk ends
+   * @param {() => {x: number, y: number, width: number, height: number, right: number, front: number, open?: boolean}} card
+   *   where the monitor is, where the room ends on the right, and where the free part of the desk ends.
+   *   `open: false` means that the window is closed, so nothing can lie on top of it
    */
   constructor(canvas, still, card) {
     this.canvas = canvas;
@@ -37,7 +38,7 @@ export class Room {
   redraw() {
     if (!this.still.matches) return;
     this.color = this.target;
-    this.glow = 1;
+    this.glow = this.wanted;
     this.lean = 0;
     this.draw(0);
   }
@@ -72,7 +73,7 @@ export class Room {
     // The light leans a few pixels towards the pointer. Whole steps, so the grain holds still.
     const shift = Math.round(this.lean * 14);
     const card = { x: Math.round(box.x / PIXEL) + shift, y: Math.round(box.y / PIXEL), w: Math.round(box.width / PIXEL), h: Math.round(box.height / PIXEL) };
-    const space = { right: Math.round((box.right ?? innerWidth) / PIXEL), front: Math.round((box.front ?? innerHeight) / PIXEL) };
+    const space = { right: Math.round((box.right ?? innerWidth) / PIXEL), front: Math.round((box.front ?? innerHeight) / PIXEL), open: box.open ?? true };
     const key = [w, h, ...Object.values(card), ...Object.values(space)].join();
     if (key !== this.key) {
       this.key = key;

@@ -1,5 +1,5 @@
 import data from './data/logos.json';
-import { FRAMES, SHAPES } from './card/frames.js';
+import { FRAMES, offSwitches, SHAPES } from './card/frames.js';
 import { PAGES } from './card/pages.js';
 import { accentOf, COLORS, inkFor, makePalette } from './card/palette.js';
 import { CardRenderer, drawIcon, LIVE } from './card/render.js';
@@ -65,18 +65,22 @@ const renderer = new CardRenderer($('card'));
 const PAPER = '#f6eeda';
 /** Where the monitor stands on the page, without the clear margin around it. */
 const room = new Room($('room'), still, () => {
-  const box = $('card').getBoundingClientRect();
+  const box = $('monitor').getBoundingClientRect();
   const [x, y, w, h] = scene?.geo.outer ?? [0, 0, 1, 1];
   const k = box.width / (scene?.geo.w ?? 1);
-  return { x: box.x + x * k, y: box.y + y * k, width: w * k, height: h * k, right: document.querySelector('.stage').getBoundingClientRect().right, front: $('replay').getBoundingClientRect().top - 9 };
+  return { x: box.x + x * k, y: box.y + y * k, width: w * k, height: h * k, right: document.querySelector('.stage').getBoundingClientRect().right, front: $('replay').getBoundingClientRect().top - 9, open: !isClosed() };
 });
 let scene;
 let stats;
 let facts; // about the loaded history: { years, undated, sudo, auto }
 let now; // what the card says at the moment: { titles, title, why, awards, tools, period, accent }
 let started = null; // when the current power-on began, or null when finished
+let off = null; // { frame, at } while the CRT is off or the window is closed
 
 // --- Drawing ---------------------------------------------------------------
+
+/** A CRT that is off is still there. A closed window is not. */
+function isClosed() { return Boolean(off && !FRAMES[off.frame].crt); }
 
 const systems = () => state.systems.map((id) => LOGOS.get(id));
 const merge = (style = state.style) => mergeLogos(systems(), { style, shares: state.shares, seed: state.seed });
@@ -137,7 +141,7 @@ function keep(to) {
   to.getContext('2d').drawImage(from, 0, 0);
 }
 setInterval(() => {
-  if (still.matches || started !== null || glitching || document.hidden || !blink.on.width || blink.on.width !== $('card').width) return;
+  if (still.matches || started !== null || off || glitching || document.hidden || !blink.on.width || blink.on.width !== $('card').width) return;
   blink.lit = !blink.lit;
   const g = $('card').getContext('2d');
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -145,9 +149,20 @@ setInterval(() => {
   g.drawImage(blink.lit ? blink.on : blink.off, 0, 0);
 }, BLINK);
 
+let frame = 0;
+const soon = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(paint); };
+const SHRINK = 260; // how long a CRT takes to go dark
+
 function paint() {
   const width = cardWidth();
   if (!width || !scene) return;
+  if (off && !isClosed()) {
+    // Switching off is switching on, backwards: the picture falls together into a line.
+    const left = still.matches ? 0 : 1 - (performance.now() - off.at) / SHRINK;
+    renderer.draw(scene, { t: Math.max(0, left) * 400, width, caret: false, lit: left > 0 });
+    if (left > 0) soon();
+    return;
+  }
   if (started === null) {
     // Both halves of the blink are kept, so the cursor costs nothing.
     renderer.draw(scene, { width, caret: false });
@@ -165,26 +180,61 @@ function paint() {
   room.setGlow(over ? 1 : t < 380 ? 0.04 : 0.34 + 0.66 * Math.max(0, (t - scene.typing[1]) / (scene.duration - scene.typing[1])));
   if (over) { started = null; paint(); return; }
   renderer.draw(scene, { t, width, crt: LIVE, flicker, caret: caretAt(t, scene.typing[0]) });
-  requestAnimationFrame(paint);
+  soon();
 }
 
 /** @param {number} skip milliseconds to jump over, such as the tube warming up */
 function powerOn(skip = 0) {
   const running = started !== null;
+  if (off) { const closed = isClosed(); off = null; showSwitch(); room.setGlow(1); if (closed) moveOver(); }
   started = still.matches ? null : performance.now() - skip;
   if (!running || started === null) paint();
+}
+
+/** The power button of a CRT, or the × of a window. */
+function powerOff() {
+  off = { frame: state.frame, at: performance.now() };
+  started = null;
+  room.setGlow(isClosed() ? 0.4 : 0.2);
+  showSwitch();
+  if (isClosed()) { moveOver(); $('reopen').focus({ preventScroll: true }); }
+  paint();
+}
+
+/** Those who live on the window have to go somewhere else. */
+function moveOver() { room.redraw(); spider.moved(); }
+
+/** Lays the buttons over the ones in the picture. */
+function showSwitch() {
+  const { crt } = FRAMES[state.frame];
+  $('monitor').classList.toggle('closed', isClosed());
+  $('reopen').hidden = !isClosed();
+  const text = crt ? `Switch the screen ${off ? 'on' : 'off'}` : 'Close the window';
+  $('off').title = text;
+  $('off').setAttribute('aria-label', text);
+  const spots = offSwitches(state.frame, scene.geo);
+  [$('off'), $('offTab')].forEach((button, i) => {
+    const spot = spots[i];
+    button.hidden = !spot;
+    if (!spot) return;
+    button.classList.toggle('power', Boolean(crt));
+    button.style.left = `${(spot.x / scene.geo.w) * 100}%`;
+    button.style.top = `${(spot.y / scene.geo.h) * 100}%`;
+    button.style.setProperty('--size', spot.size / scene.geo.w);
+    button.style.setProperty('--round', { crt: '50%', noir: '50%', gnome: '50%', plasma: '50%', win95: '0' }[state.frame] ?? '4px');
+  });
 }
 
 let glitching = false;
 /** Now and then a cracked tube loses its picture for a moment. */
 function misbehave() {
   setTimeout(misbehave, 6000 + Math.random() * 7000);
-  if (still.matches || document.hidden || started !== null || scene?.wear !== 'cracked' || $('dialog').open) return;
+  if (still.matches || document.hidden || started !== null || scene?.wear !== 'cracked' || off || $('dialog').open) return;
   const from = performance.now();
   glitching = true;
   const step = () => {
     const t = (performance.now() - from) / 420;
-    if (started !== null) { glitching = false; return; }
+    if (started !== null || off) { glitching = false; return; }
     if (t >= 1) { glitching = false; paint(); return; }
     renderer.draw(scene, { width: cardWidth(), jitter: Math.max(0.01, t) });
     requestAnimationFrame(step);
@@ -210,12 +260,14 @@ function update({ replay = false } = {}) {
     document.body.style.setProperty('--light', lastLook);
     document.body.style.setProperty('--spot', inkFor(lastLook, PAPER));
   }
+  showSwitch();
   room.redraw();
 
   drawControls();
   friends.draw();
   drawThumbs();
-  if (replay) powerOn(replay === 'print' ? 640 : 0);
+  // A new window opens, and so does a new history.
+  if (replay || (off && off.frame !== state.frame)) powerOn(replay === 'print' ? 640 : 0);
   else if (started === null) paint();
 }
 
@@ -627,6 +679,9 @@ $('swap').addEventListener('click', () => {
 });
 $('reseed').addEventListener('click', () => { state.seed++; update(); });
 $('replay').addEventListener('click', () => powerOn());
+$('off').addEventListener('click', () => (off ? powerOn() : powerOff()));
+$('offTab').addEventListener('click', powerOff);
+$('reopen').addEventListener('click', () => { powerOn(); $('off').focus({ preventScroll: true }); });
 
 for (const logo of data.logos) {
   const icon = document.createElement('canvas');
@@ -665,10 +720,16 @@ choices('colors', Object.entries(COLORS), (v) => choose('colors', v), () => [doc
 choices('font', Object.entries(FONTS).map(([id, f]) => [id, f.family]), (v) => choose('font', v));
 const spider = new Spider($('spider'), still, () => {
   const stage = $('spider').getBoundingClientRect();
-  const box = $('card').getBoundingClientRect();
+  const floor = $('replay').getBoundingClientRect().top - stage.y - 8;
+  if (isClosed()) { // all there is to sit on now
+    const button = $('reopen').getBoundingClientRect();
+    return { x: button.x - stage.x, y: button.y - stage.y, w: button.width, h: button.height, brow: 0, floor };
+  }
+  const box = $('monitor').getBoundingClientRect();
   const [x, y, w, h] = scene?.geo.outer ?? [0, 0, 1, 1];
+  const brow = scene ? scene.geo.screen[1] - y : 0;
   const k = box.width / (scene?.geo.w ?? 1);
-  return { x: box.x - stage.x + x * k, y: box.y - stage.y + y * k, w: w * k, h: h * k, floor: $('replay').getBoundingClientRect().top - stage.y - 8 };
+  return { x: box.x - stage.x + x * k, y: box.y - stage.y + y * k, w: w * k, h: h * k, brow: brow * k, floor };
 });
 $('spiderOn').addEventListener('change', (e) => spider.setOn(e.target.checked));
 $('lamp').addEventListener('change', (e) => room.setLight(e.target.checked));

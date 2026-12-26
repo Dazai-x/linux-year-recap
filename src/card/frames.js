@@ -35,6 +35,23 @@ export function geometry(frame, shape, size = SHAPES[shape]) {
   return { w, h, outer, screen: [outer[0] + l, outer[1] + t, outer[2] - l - r, outer[3] - t - b], pad: f.pad };
 }
 
+/**
+ * The button that switches a CRT off, or closes a window: its middle and its size.
+ * Windows 11 has a second one, on the tab.
+ */
+export function offSwitches(frame, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }) {
+  if (FRAMES[frame].crt) return [{ x: sx + sw + LIP - 24, y: (sy + sh + LIP + y + h) / 2, size: 50 }];
+  return {
+    win11: [{ x: x + w - 44, y: y + 42, size: 50 }, { x: x + tabWidth(w) - 15, y: y + 43, size: 36 }],
+    winxp: [{ x: x + w - 35, y: y + 29, size: 40 }],
+    win95: [{ x: x + w - 34, y: y + 31, size: 38 }],
+    gnome: [{ x: x + w - 42, y: y + 36, size: 44 }],
+    plasma: [{ x: x + w - 32, y: y + 29, size: 32 }],
+    hypr: [{ x: x + w - 34, y: y + 27, size: 38 }],
+  }[frame];
+}
+const tabWidth = (w) => Math.min(520, w * 0.42);
+
 const box = (g, x, y, w, h, r) => {
   g.beginPath();
   g.roundRect(x, y, w, h, r);
@@ -71,7 +88,7 @@ function label(g, str, x, y, { size = 24, weight = 600, color = '#fff', align = 
 
 // --- CRT -------------------------------------------------------------------
 
-function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, glass) {
+function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, glass, lit) {
   const { pal, wear } = scene;
   const worn = wear !== 'none';
   const plastic = worn ? f.aged : f.plastic;
@@ -119,11 +136,13 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
   face(slope[1], [R, 0], [R - d, 0], R, t, R - d, t + d, R - d, b - d, R, b);
   face(slope[2], [0, b], [0, b - d], l, b, l + d, b - d, R - d, b - d, R, b);
   const [mx, my] = [(l + R) / 2, (t + b) / 2];
-  const spill = g.createRadialGradient(mx, my, sh * 0.42, mx, my, Math.max(sw, sh) * 0.6);
-  spill.addColorStop(0, `${pal.accent}60`);
-  spill.addColorStop(1, `${pal.accent}14`);
-  g.fillStyle = spill; // light from the tube on the inside of the bezel
-  g.fillRect(l, t, R - l, b - t);
+  if (lit) { // light from the tube on the inside of the bezel
+    const spill = g.createRadialGradient(mx, my, sh * 0.42, mx, my, Math.max(sw, sh) * 0.6);
+    spill.addColorStop(0, `${pal.accent}60`);
+    spill.addColorStop(1, `${pal.accent}14`);
+    g.fillStyle = spill;
+    g.fillRect(l, t, R - l, b - t);
+  }
   g.restore();
   g.lineWidth = 2;
   g.strokeStyle = line(0.55);
@@ -162,6 +181,13 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
   g.beginPath();
   g.arc(bx, chin, 21, 0, 7);
   g.fill();
+  g.strokeStyle = f.label;
+  g.lineWidth = 3;
+  g.beginPath(); // the power sign
+  g.arc(bx, chin + 1, 9, -Math.PI / 2 + 0.75, Math.PI * 1.5 - 0.75);
+  g.moveTo(bx, chin - 11);
+  g.lineTo(bx, chin - 1);
+  g.stroke();
 
   g.save();
   g.translate(R - 196, chin - 3);
@@ -272,7 +298,7 @@ const DRAW = {
   win11(g, scene, f, { outer, screen }) {
     const [x, y, w] = outer;
     pane(g, outer, f.radius, 'rgba(32,33,40,.96)', 'rgba(255,255,255,.2)');
-    const tab = Math.min(520, w * 0.42);
+    const tab = tabWidth(w);
     g.fillStyle = f.bg;
     g.beginPath(); // the tab flares into the window below it
     g.moveTo(x + 6, y + 70);
@@ -391,7 +417,8 @@ const DRAW = {
       g.fill();
     }
     label(g, scene.brand, x + w / 2, y + bar / 2, { size: 24, weight: 600, align: 'center' });
-    label(g, scene.sticker, x + w - 24, y + bar / 2, { size: 24, weight: 700, align: 'right', color: glows[1] });
+    strokes(g, 'rgba(255,255,255,.8)', 2.5, [x + w - 41, y + 20, x + w - 27, y + 34], [x + w - 27, y + 20, x + w - 41, y + 34]);
+    label(g, scene.sticker, x + w - 64, y + bar / 2, { size: 24, weight: 700, align: 'right', color: glows[1] });
     const top = y + 86;
     const rim = g.createLinearGradient(x, top, x + w, y + h);
     glows.forEach((c, i) => rim.addColorStop(i / 2, c));
@@ -404,10 +431,10 @@ const DRAW = {
   },
 };
 
-export function drawFrame(g, scene, geo, glass) {
+export function drawFrame(g, scene, geo, glass, lit = true) {
   const f = FRAMES[scene.frame];
   g.lineCap = 'round';
   g.lineJoin = f === FRAMES.win95 ? 'miter' : 'round';
-  if (f.crt) crt(g, scene, f, geo, glass);
+  if (f.crt) crt(g, scene, f, geo, glass, lit);
   else DRAW[scene.frame](g, scene, f, geo);
 }

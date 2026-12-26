@@ -40,10 +40,10 @@ const FLOPPY = {
 /**
  * Puts the furniture in a room from lightRoom().
  * @param room gets its light changed, and `solid`, `hue` and `live` added
- * @param {{right?: number, front?: number}} [o] right: where the room ends, front:
- *   where the free part of the desk ends
+ * @param {{right?: number, front?: number, open?: boolean}} [o] right: where the room ends, front:
+ *   where the free part of the desk ends, open: whether there is something to lie on
  */
-export function furnish(room, { right = room.w, front = room.h - 5 } = {}) {
+export function furnish(room, { right = room.w, front = room.h - 5, open = true } = {}) {
   const { light, w, h, card, desk } = room;
   const solid = new Uint8Array(w * h); // these pixels are flat, without dither
   const hue = new Uint8Array(w * h); // and this is their colour, as an index in HUES
@@ -141,11 +141,12 @@ export function furnish(room, { right = room.w, front = room.h - 5 } = {}) {
     for (let n = 0; n < 4; n++) put(x + Math.round(Math.sin((n * Math.PI) / 2) * (r - 2)), y - Math.round(Math.cos((n * Math.PI) / 2) * (r - 2)), 5, 'd');
     live.clock = { x, y, r };
   }
-  // It is warm up there.
+  // It is warm up there. When the window is closed, the desk has to do.
   if (above >= 13) {
     const x = Math.round(card.x + card.w * 0.64);
-    sprite(CAT, x, above - CAT.rows.length + 1);
-    live.cat = { x, y: above - CAT.rows.length + 1 };
+    const y = (open ? above : desk + 2) - CAT.rows.length + 1;
+    sprite(CAT, x, y);
+    live.cat = { x, y };
   }
 
   // --- On the desk, beside the monitor ---
@@ -154,7 +155,7 @@ export function furnish(room, { right = room.w, front = room.h - 5 } = {}) {
     const px = Math.max(3, card.x - Math.min(30, 16 + leftRoom * 0.2));
     for (let n = 0; n < 11; n++) {
       const lean = -1.15 + n * 0.23;
-      const length = 20 + noise(n + 2) * 17;
+      const length = (20 + noise(n + 2) * 17) * (n > 8 ? 0.62 : 1); // no long arms behind the monitor
       for (let s = 0; s < length; s++) {
         const t = s / length;
         const x = px + 6 + Math.sin(lean) * s * (0.6 + t * 0.7);

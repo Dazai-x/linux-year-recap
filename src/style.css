@@ -44,7 +44,21 @@ canvas.px { image-rendering: pixelated; flex: none; display: block; }
 main { height: 100dvh; overflow: clip; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(410px, 36vw, 570px); }
 .stage { position: relative; isolation: isolate; display: grid; grid-template-rows: minmax(0, 1fr) auto; padding: clamp(24px, 12vh, 150px) clamp(118px, 10.5vw, 150px) clamp(18px, 3vh, 34px) clamp(34px, 6vw, 128px); gap: clamp(16px, 11vh, 112px); }
 .view { z-index: 1; container-type: size; display: grid; place-items: center; }
-#card { display: block; width: min(100cqw, 100cqh * var(--ratio)); aspect-ratio: var(--ratio); }
+.view > * { grid-area: 1 / 1; }
+#monitor { --wide: min(100cqw, 100cqh * var(--ratio)); position: relative; width: var(--wide); aspect-ratio: var(--ratio); }
+#card { display: block; width: 100%; height: 100%; transition: opacity .16s, transform .16s, visibility .16s; }
+.closed #card { opacity: 0; visibility: hidden; transform: scale(.93); }
+/* The power button and the × are part of the picture. These lie on top, large enough for a thumb. */
+.off { --dot: calc(var(--wide) * var(--size)); position: absolute; width: max(40px, var(--dot)); height: max(40px, var(--dot)); padding: 0; translate: -50% -50%; display: grid; place-items: center; min-height: 0; }
+.off, .off:hover, .off:active { padding: 0; background: none; box-shadow: none; }
+.off::before { content: ''; width: var(--dot); height: var(--dot); border-radius: var(--round, 0); }
+.off:hover::before { background: rgb(255 70 70 / .45); }
+.off.power:hover::before { background: rgb(255 255 255 / .3); }
+.off:active::before { background: rgb(0 0 0 / .35); }
+.off:focus-visible { outline: 0; }
+.off:focus-visible::before { outline: 3px solid #fff; outline-offset: 3px; }
+.closed .off { display: none; }
+#reopen { position: relative; }
 #spider { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; pointer-events: none; image-rendering: pixelated; }
 #spider.behind { z-index: 0; }
 

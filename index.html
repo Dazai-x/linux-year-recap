@@ -17,7 +17,12 @@
   <main>
     <section class="stage" aria-label="Your card">
       <div class="view">
-        <canvas id="card" role="img" aria-labelledby="cardLabel" aria-describedby="cardText"></canvas>
+        <div id="monitor">
+          <canvas id="card" role="img" aria-labelledby="cardLabel" aria-describedby="cardText"></canvas>
+          <button id="off" class="off" type="button"></button>
+          <button id="offTab" class="off" type="button" tabindex="-1" aria-hidden="true" hidden></button>
+        </div>
+        <button id="reopen" class="key" type="button" hidden>Reopen window</button>
         <span id="cardLabel" class="sr">Preview of your card</span>
         <pre id="cardText" class="sr"></pre>
       </div>
