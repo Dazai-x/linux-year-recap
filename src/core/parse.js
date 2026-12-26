@@ -2,6 +2,7 @@
 // { n: name, t: time, s: sudo }. The raw text goes in, command names come out,
 // and nothing else is kept.
 import { extractWindowsCommands } from './powershell.js';
+import { findSecrets } from './secrets.js';
 import { extractCommands } from './shell.js';
 
 const ZSH = /^: (\d+):(\d+);/;
@@ -176,7 +177,8 @@ function parseListing(text, add, budget) {
 /**
  * @param {string} text
  * @param {{filename?: string, now?: number}} [options] now is in epoch seconds
- * @returns {{shell: string, entries: number, commands: {n: string|null, t: number|null, s: boolean}[]}}
+ * @returns {{shell: string, entries: number, commands: {n: string|null, t: number|null, s: boolean}[], secrets: object[]}}
+ *   secrets: what findSecrets() found, already masked
  */
 export function parseHistory(text, { filename = '', now = Date.now() / 1000 } = {}) {
   text = text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n');
@@ -192,5 +194,5 @@ export function parseHistory(text, { filename = '', now = Date.now() / 1000 } = 
   const parser = { zsh: parseZsh, fish: parseFish, bash: parseBash, listing: parseListing, plain: parsePlain, powershell: parseWindows, cmd: parseWindows }[format];
   parser(text, add, { left: JOIN_BUDGET });
   const shell = ['zsh', 'fish', 'bash', 'powershell', 'cmd'].includes(format) ? format : /fish|zsh/.exec(filename)?.[0] ?? 'bash';
-  return { shell, entries, commands };
+  return { shell, entries, commands, secrets: findSecrets(text, format) };
 }

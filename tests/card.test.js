@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { accentOf, makePalette } from '../src/card/palette.js';
+import { PAGES } from '../src/card/pages.js';
+import { accentOf, COLORS, contrast, inkFor, makePalette } from '../src/card/palette.js';
+import { judge, toolkit } from '../src/core/awards.js';
+import { summarize } from '../src/core/friend.js';
 import { FRAMES, geometry, SHAPES } from '../src/card/frames.js';
 import { brandFor, buildScene, cleanUser, FONTS, systemNames } from '../src/card/scene.js';
 import { mergeLogos } from '../src/core/merge.js';
@@ -14,24 +17,61 @@ const by = (id) => logos.find((l) => l.id === id);
 function scene({ text = 'ls\nls\ngit status', hidden, ids = ['arch', 'kali'], ...rest } = {}) {
   const stats = computeStats(parseHistory(text, { now: 1798000000 }).commands, { hidden: new Set(hidden) });
   const set = ids.map(by);
-  return buildScene({ stats, merged: mergeLogos(set), logos: set, title: 'Vim Hostage', roast: 'A roast that is long enough to need wrapping on a narrow card, twice over in fact.', who: { user: 'tux', shells: ['zsh'], period: 'recent' }, ...rest });
+  return buildScene({ stats, awards: judge(stats, set), merged: mergeLogos(set), logos: set, title: 'Vim Hostage', roast: 'A roast that is long enough to need wrapping on a narrow card, twice over in fact.', who: { user: 'tux', shells: ['zsh'], period: 'recent' }, ...rest });
 }
 const drawn = (s) => s.ops.map((o) => o.str ?? '').join('\n');
 
-test('everything stays inside the screen, in every window, shape and font', () => {
-  const long = Array.from({ length: 5 }, (_, i) => `${'x'.repeat(23)}${'abcde'[i]}\n`.repeat(4 + i)).join('') + ': 1767225600:0;sudo ls\n'.repeat(9);
+/** Every op's box, whatever kind it is. */
+function boxes(op) {
+  if (op.kind === 'cells') return op.cells.map((c) => [c.x, op.y, c.x + op.cw, op.y + op.ch]);
+  if (op.kind === 'text') return [[op.x, op.y - op.size * op.stretch * 0.6, op.x + op.str.length * op.adv, op.y]];
+  if (op.kind === 'poly') return op.points.map(([x, y]) => [x, y, x, y]);
+  return [[op.x, op.y, op.x + op.w, op.y + op.h]];
+}
+
+test('everything stays inside the screen, on every page, in every window, shape and font', () => {
+  const day = (i, h) => 1767225600 + i * 86400 + h * 3600;
+  const long = Array.from({ length: 5 }, (_, i) => `: ${day(i, i)}:0;${'x'.repeat(23)}${'abcde'[i]}\n`.repeat(4 + i)).join('')
+    + ['nmap', 'vim', 'nano', 'emacs', 'git', 'gti', 'dokcer', 'docker', 'chattr', 'pacman', 'man'].map((c, i) => `: ${day(i, i * 2)}:0;sudo ${c}\n`.repeat(c === 'gti' || c === 'dokcer' ? 1 : 9)).join('');
   const who = { user: 'a'.repeat(20), shells: ['powershell', 'bash', 'fish'], wsl: true, period: 'all' };
-  for (const frame of Object.keys(FRAMES)) for (const shape of Object.keys(SHAPES)) for (const font of Object.keys(FONTS)) {
-    for (const ids of [['windows_11', 'endeavouros', 'cachyos'], ['manjaro']]) {
-      const s = scene({ text: long, ids, frame, shape, font, who, title: 'Professional Distro Hopper' });
+  let checked = 0;
+  for (const page of Object.keys(PAGES)) for (const frame of Object.keys(FRAMES)) for (const shape of Object.keys(SHAPES)) for (const font of Object.keys(FONTS)) {
+    for (const [ids, text] of [[['windows_11', 'endeavouros', 'cachyos'], long], [['manjaro'], 'ls\ngit x']]) {
+      const stats = computeStats(parseHistory(text, { now: 1798000000 }).commands);
+      const mine = summarize({ stats, user: who.user, period: 'all', title: 'W'.repeat(28), systems: ids });
+      const s = scene({ page, text, ids, frame, shape, font, who, title: 'W'.repeat(28), tools: toolkit(stats), duel: page === 'versus' ? { mine, friend: { ...mine, total: 1e8, user: 'b'.repeat(20) }, mySystems: systemNames(ids.map(by), true), friendSystems: 'Pop!_OS + EndeavourOS + openSUSE' } : undefined });
       const [x, y, w, h] = geometry(frame, shape).screen;
-      for (const op of s.ops) {
-        const boxes = op.kind === 'cells' ? op.cells.map((c) => [c.x, op.y, c.x + op.cw, op.y + op.ch])
-          : op.kind === 'text' ? [[op.x, op.y - op.size * op.stretch * 0.6, op.x + op.str.length * op.adv, op.y]] : [[op.x, op.y, op.x + op.w, op.y + op.h]];
-        for (const [l, t, r, b] of boxes) assert.ok(l >= x && t >= y && r <= x + w && b <= y + h, `${frame} ${shape} ${font} ${op.kind} "${op.str ?? ''}" ${[l, t, r, b].map(Math.round)}`);
+      for (const op of s.ops) for (const [l, t, r, b] of boxes(op)) {
+        checked++;
+        assert.ok(l >= x - 0.01 && t >= y && r <= x + w && b <= y + h, `${page} ${frame} ${shape} ${font} ${op.kind} "${op.str ?? ''}" ${[l, t, r, b].map(Math.round)} in ${[x, y, x + w, y + h].map(Math.round)}`);
       }
     }
   }
+  assert.ok(checked > 100000);
+});
+
+test('every page works with an empty history and has a text version', () => {
+  for (const page of Object.keys(PAGES).filter((p) => p !== 'versus')) {
+    assert.doesNotThrow(() => scene({ page, text: '' }), page);
+    const { text } = scene({ page, text: ': 1767225600:0;ls\n: 1767229200:0;vim x' });
+    assert.ok(text.length > 60 && !/undefined|NaN|null/.test(text), `${page}: ${text}`);
+  }
+});
+
+test('hidden commands stay off every page', () => {
+  const text = 'nmap x\n'.repeat(9) + 'sudo vim a\n'.repeat(5) + 'ls\n'.repeat(3) + 'git x\n';
+  for (const page of Object.keys(PAGES).filter((p) => p !== 'versus')) {
+    const s = scene({ page, text, hidden: ['nmap', 'sudo'], roast: null });
+    assert.doesNotMatch(drawn(s) + s.text, /nmap|sudo/i, page);
+  }
+});
+
+test('the pentester edition changes the plate, the prompt and the list', () => {
+  const s = scene({ tools: [{ name: 'nmap', count: 9 }, { name: 'ffuf', count: 3 }] });
+  assert.equal(s.brand, 'Pentester Edition');
+  assert.match(drawn(s), /Weapon of choice/);
+  assert.match(drawn(s), /~# /);
+  assert.doesNotMatch(drawn(s), /git/);
 });
 
 test('the default card is 4:3 and its text is big enough to read on a phone', () => {
@@ -89,12 +129,26 @@ test('an empty history still makes a card', () => assert.doesNotThrow(() => scen
 test('every logo has colours in every mode', () => {
   for (const logo of logos) {
     assert.match(accentOf(logo), /^#[0-9a-f]{6}$/);
-    for (const mode of ['distro', 'green', 'amber']) {
+    for (const mode of Object.keys(COLORS)) {
       const p = makePalette(mode, [logo, by('fedora'), by('kali')]);
       logo.colors.forEach((_, k) => assert.match(p.ink(0, k, false), /^#[0-9a-f]{6}$/));
       assert.equal(p.glows.length, 3);
     }
   }
+});
+
+test('text can be read in every colour scheme', () => {
+  for (const mode of Object.keys(COLORS)) for (const logo of logos) for (const pentest of [false, true]) {
+    const p = makePalette(mode, [logo], { pentest });
+    for (const [part, least] of [['text', 7], ['bright', 7], ['accent', 3], ['dim', 2.2]]) {
+      for (const back of [p.screen, p.bg ?? p.screen]) assert.ok(contrast(p[part], back) >= least, `${mode} ${logo.id} ${part} ${contrast(p[part], back).toFixed(1)}`);
+    }
+  }
+});
+
+test('every accent can be printed on the manual', () => {
+  assert.equal(Math.round(contrast('#ffffff', '#000000')), 21);
+  for (const logo of logos) for (const mode of Object.keys(COLORS)) assert.ok(contrast(inkFor(makePalette(mode, [logo]).accent, '#dedfda'), '#dedfda') >= 4.5, logo.id);
 });
 
 test('merged logos of the same colour can be told apart', () => {

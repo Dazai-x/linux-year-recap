@@ -6,7 +6,7 @@
   <title>Linux year recap</title>
   <meta name="description" content="Turn your shell history into a shareable card. Works with bash, zsh, fish, PowerShell and WSL. It runs in your browser and nothing is uploaded.">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#07080d">
+  <meta name="theme-color" content="#0b0c0f">
   <meta name="color-scheme" content="dark">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/src/style.css">
@@ -15,30 +15,27 @@
   <canvas id="room" aria-hidden="true"></canvas>
 
   <main>
-    <section class="stage" aria-labelledby="name">
-      <header>
-        <h1 id="name">Linux year recap</h1>
-        <p>Your shell history as a card worth posting. Linux, WSL and Windows. It never leaves this tab.</p>
-      </header>
+    <section class="stage" aria-label="Your card">
       <div class="view">
         <canvas id="card" role="img" aria-labelledby="cardLabel" aria-describedby="cardText"></canvas>
         <span id="cardLabel" class="sr">Preview of your card</span>
         <pre id="cardText" class="sr"></pre>
       </div>
-      <div class="actions">
-        <button id="export" class="main" type="button">Export card</button>
-        <button id="replay" type="button">Replay</button>
+      <div class="keys">
+        <button id="replay" class="key" type="button">Replay</button>
+        <button id="export" class="key enter" type="button">Export card</button>
       </div>
     </section>
 
-    <section class="sheet" aria-label="Options">
-      <nav id="tabs" aria-label="Option groups">
-        <a href="#history">History</a><a href="#systems">System</a><a href="#window">Window</a><a href="#you">You</a><a href="#commands">Commands</a>
+    <section class="manual" aria-label="Options">
+      <nav id="tabs" aria-label="Chapters">
+        <a href="#history">History</a><a href="#systems">System</a><a href="#content">Card</a><a href="#window">Window</a><a href="#commands">Commands</a><a href="#friends">Friends</a>
       </nav>
       <div class="scroll" id="scroll" tabindex="-1">
 
         <section id="history">
-          <h2>Your history</h2>
+          <h1>Linux year recap</h1>
+          <p class="lead">Reads your shell history and prints your year on an old monitor. Works with bash, zsh, fish, PowerShell and cmd. Nothing leaves this tab.</p>
           <ul id="sources"></ul>
           <div class="load">
             <label class="button main" id="drop"><input id="file" type="file" multiple><span id="fileLabel">Choose a history file</span></label>
@@ -47,6 +44,7 @@
           </div>
           <button id="read" type="button" hidden>Read this text</button>
           <p id="status" class="status" role="status"></p>
+          <div id="secrets" hidden></div>
           <button id="forget" class="link" type="button" hidden>Forget everything and start over</button>
 
           <details>
@@ -86,7 +84,7 @@
           <div id="linux" class="tiles" role="group" aria-label="Linux distros"></div>
           <h3>Windows</h3>
           <div id="windows" class="tiles" role="group" aria-label="Windows versions"></div>
-          <label class="check" id="wslBox"><input id="wsl" type="checkbox"> My Linux runs in WSL</label>
+          <label class="check" id="wslBox">My Linux runs in WSL <input id="wsl" type="checkbox"></label>
           <div id="mergeBox">
             <fieldset id="style" class="picks"><legend>How they merge</legend></fieldset>
             <div id="shares"></div>
@@ -97,36 +95,49 @@
           </div>
         </section>
 
-        <section id="window">
-          <h2>Window</h2>
-          <fieldset id="frame" class="picks frames"><legend class="sr">Window style</legend></fieldset>
-          <fieldset id="shape" class="seg"><legend>Shape</legend></fieldset>
-          <fieldset id="condition" class="seg"><legend>Condition</legend></fieldset>
-          <fieldset id="glass" class="seg"><legend>Glass</legend></fieldset>
-          <fieldset id="phosphor" class="seg"><legend>Colour</legend></fieldset>
-          <fieldset id="font" class="seg"><legend>Font</legend></fieldset>
-          <label class="check"><input id="effects" type="checkbox"> Scanlines and glow</label>
-          <fieldset id="backdrop" class="seg"><legend>Page background</legend></fieldset>
-        </section>
-
-        <section id="you">
-          <h2>You</h2>
+        <section id="content">
+          <h2>Card</h2>
+          <fieldset id="page" class="picks pages"><legend>What it prints</legend></fieldset>
+          <p id="pageHint" class="hint"></p>
+          <label class="check" id="editionBox"><span id="editionLabel"></span> <input id="edition" type="checkbox"></label>
+          <label class="field">Title
+            <select id="title"></select>
+          </label>
+          <div class="with">
+            <label for="ownTitle" class="sr">Write your own title</label>
+            <input id="ownTitle" type="text" maxlength="28" placeholder="or write your own" autocomplete="off" spellcheck="false">
+            <button id="titleNext" type="button">Suggest</button>
+          </div>
+          <p id="why" class="hint"></p>
+          <div class="row spread">
+            <label class="check">Roast me <input id="roastOn" type="checkbox" checked></label>
+            <button id="roastNext" type="button">Another roast</button>
+          </div>
           <label class="field">Username
             <input id="user" type="text" maxlength="20" autocomplete="off" autocapitalize="off" spellcheck="false">
           </label>
           <label class="field" id="yearField">Year
             <select id="year"></select>
           </label>
-          <label class="check" id="undatedBox"><input id="undated" type="checkbox"> <span id="undatedLabel"></span></label>
+          <label class="check" id="undatedBox"><span id="undatedLabel"></span> <input id="undated" type="checkbox"></label>
           <fieldset id="shells" class="seg"><legend>Shell</legend></fieldset>
-          <label class="field">Title
-            <select id="title"></select>
-          </label>
-          <p id="why" class="hint"></p>
-          <div class="row spread">
-            <label class="check"><input id="roastOn" type="checkbox" checked> Roast me</label>
-            <button id="roastNext" type="button">Another roast</button>
-          </div>
+          <details>
+            <summary id="awardCount">Achievements</summary>
+            <ul id="awards"></ul>
+          </details>
+        </section>
+
+        <section id="window">
+          <h2>Window</h2>
+          <fieldset id="frame" class="picks frames"><legend class="sr">Window style</legend></fieldset>
+          <svg id="figure" viewBox="0 0 440 238" role="img" aria-label="Drawing of the window, with letters that match the settings below"></svg>
+          <fieldset id="condition" class="seg"><legend><i>A</i> Condition</legend></fieldset>
+          <fieldset id="glass" class="seg"><legend><i>B</i> Glass</legend></fieldset>
+          <fieldset id="shape" class="seg"><legend><i>C</i> Shape</legend></fieldset>
+          <fieldset id="colors" class="seg"><legend><i>D</i> Colour</legend></fieldset>
+          <fieldset id="font" class="seg"><legend><i>E</i> Font</legend></fieldset>
+          <label class="check"><i>F</i> Scanlines and glow <input id="effects" type="checkbox"></label>
+          <label class="check">Light in the room <input id="lamp" type="checkbox" checked></label>
         </section>
 
         <section id="commands">
@@ -142,6 +153,29 @@
           <p class="hint">Hidden commands stay off the card, and titles and roasts ignore them. Only names are ever kept, never arguments or paths.</p>
         </section>
 
+        <section id="friends">
+          <h2>Friends</h2>
+          <h3>Compare cards</h3>
+          <p class="hint">Send your link to a friend. When they open it, both cards go head to head. The numbers travel inside the link itself, in a part that browsers never send to a server.</p>
+          <div class="row"><button id="copyLink" class="main" type="button">Copy my link</button></div>
+          <details>
+            <summary>Exactly what the link holds</summary>
+            <dl id="linkData"></dl>
+          </details>
+          <label for="friendCode" class="sr">A friend's link</label>
+          <input id="friendCode" type="text" placeholder="Paste a friend's link" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <p id="friendStatus" class="hint" role="status"></p>
+          <div id="friendNow" class="row spread"><b id="friendName"></b><button id="unfriend" type="button">Remove</button></div>
+
+          <h3>README badge</h3>
+          <div class="badge"><img id="badge" alt="Preview of your README badge"></div>
+          <label class="field">Shows
+            <select id="badgeKind"></select>
+          </label>
+          <div class="row"><button id="badgeSave" type="button">Download SVG</button><button id="badgeCopy" type="button">Copy Markdown</button></div>
+          <p class="hint">Put <b>linux-recap.svg</b> next to your README, then paste the Markdown into it. The badge is a plain file, with no service behind it.</p>
+        </section>
+
         <footer>
           <p>Not affiliated with any distro or with Microsoft. Logos come from <a href="https://github.com/fastfetch-cli/fastfetch">fastfetch</a> (MIT). <a href="/licenses.txt">Licences</a></p>
           <p>No trackers, no cookies, no uploads. The browser blocks this page from sending data in the background.</p>
@@ -154,11 +188,15 @@
 
   <dialog id="dialog" aria-labelledby="h-export">
     <h2 id="h-export">Your card</h2>
-    <fieldset id="format" class="seg"><legend class="sr">Format</legend></fieldset>
+    <div class="pair">
+      <fieldset id="format" class="seg"><legend class="sr">Format</legend></fieldset>
+      <fieldset id="size" class="seg"><legend class="sr">Size</legend></fieldset>
+      <label class="check" id="tourBox">Tour every page <input id="tour" type="checkbox"></label>
+    </div>
     <p class="hint">This is all you share. Check it before you post it.</p>
     <div class="shot">
       <img id="shot" alt="Your finished card">
-      <div id="filming" hidden><label for="progress">Filming your card</label><progress id="progress" max="1" value="0"></progress></div>
+      <div id="filming" hidden><label for="progress" id="filmingLabel">Drawing your card</label><progress id="progress" max="1" value="0"></progress></div>
     </div>
     <div class="row">
       <button id="share" class="main" type="button" hidden>Share</button>

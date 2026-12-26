@@ -1,7 +1,7 @@
 import { HOUSEKEEPING, KNOWN } from './known.js';
 import { SCRIPT_LABEL } from './shell.js';
-
-const yearOf = (t) => new Date(t * 1000).getFullYear();
+import { Clock, moment } from './time.js';
+import { findTypos, rarest } from './typos.js';
 
 /**
  * Can this name appear on screen? Well-known commands always can. Anything
@@ -19,7 +19,10 @@ export function isShowable(name, count) {
 /** Years that have commands, newest first: [{ year, count }]. */
 export function listYears(commands) {
   const years = new Map();
-  for (const { t } of commands) if (t !== null) years.set(yearOf(t), (years.get(yearOf(t)) ?? 0) + 1);
+  for (const c of commands) {
+    const when = moment(c);
+    if (when) years.set(when.year, (years.get(when.year) ?? 0) + 1);
+  }
   return [...years].map(([year, count]) => ({ year, count })).sort((a, b) => b.year - a.year);
 }
 
@@ -40,37 +43,41 @@ export function defaultYear(years, now = new Date()) {
  */
 export function computeStats(commands, { year = null, undated = false, hidden = new Set(), picked = new Set(), best = null } = {}) {
   const counts = new Map();
-  const days = new Set();
+  const clock = new Clock();
   let total = 0;
   let sudo = 0;
-  let dated = 0;
-  for (const { n, t, s } of commands) {
-    if (year !== null && (t === null ? !undated : yearOf(t) !== year)) continue;
+  for (const c of commands) {
+    const when = moment(c);
+    if (year !== null && (when ? when.year !== year : !undated)) continue;
     total++;
-    if (s) sudo++;
-    if (n) counts.set(n, (counts.get(n) ?? 0) + 1);
-    if (t !== null) {
-      dated++;
-      const d = new Date(t * 1000);
-      days.add(d.getFullYear() * 400 + d.getMonth() * 31 + d.getDate());
-    }
+    if (c.s) sudo++;
+    if (c.n) counts.set(c.n, (counts.get(c.n) ?? 0) + 1);
+    if (when) clock.add(when, c.n);
   }
+  const allTypos = findTypos(counts);
+  const slips = new Set(allTypos.map((t) => t.name));
   const showable = [...counts]
     .map(([name, count]) => ({ name, count }))
-    .filter(({ name, count }) => isShowable(name, count))
+    .filter(({ name, count }) => isShowable(name, count) || slips.has(name)) // a typo is one letter from a known command
     .sort((a, b) => b.count - a.count || (a.name < b.name ? -1 : 1));
   const visible = showable.filter((c) => !hidden.has(c.name));
+  const names = new Set(visible.map((c) => c.name));
   const chosen = visible.filter((c) => picked.has(c.name));
+  const typos = allTypos.filter((t) => names.has(t.name) && !hidden.has(t.meant));
+  const time = clock.summary((name) => names.has(name));
   return {
     total,
     sudo: hidden.has('sudo') ? null : sudo,
     top: (chosen.length ? chosen : visible).slice(0, 5),
-    ofTheYear: visible.find((c) => c.name === best) ?? visible.find((c) => !HOUSEKEEPING.has(c.name)) ?? visible[0] ?? null,
-    activeDays: dated ? days.size : null,
-    perDay: dated ? Math.round(dated / days.size) : null,
-    showable, // for the "hide commands" list, hidden ones included
+    ofTheYear: visible.find((c) => c.name === best) ?? visible.find((c) => !HOUSEKEEPING.has(c.name) && !slips.has(c.name)) ?? visible[0] ?? null,
+    time, // null without timestamps
+    typos,
+    rarest: rarest(visible, allTypos),
+    distinct: counts.size,
+    showable, // for the commands menu, hidden ones included
     visible,
-    count: (names) => names.reduce((n, name) => n + (hidden.has(name) ? 0 : counts.get(name) ?? 0), 0),
+    hides: (name) => hidden.has(name),
+    count: (list) => list.reduce((n, name) => n + (hidden.has(name) ? 0 : counts.get(name) ?? 0), 0),
   };
 }
 

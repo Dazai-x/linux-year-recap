@@ -23,7 +23,6 @@ Added after the first review:
 - [x] Commands menu: pick what the card lists, pick the command of the year, or hide commands
 - [x] 12 newer or requested distros, such as Omarchy, Nobara and SteamOS
 - [x] New layout: the card stays in the middle and only the options scroll
-- [x] Four calm page backgrounds in the systems' colours: silk, glow, lines, logo
 
 Decisions that differ from the spec or add to it:
 
@@ -33,11 +32,25 @@ Decisions that differ from the spec or add to it:
 - **Pasted `history` output** is read too, because that is what people paste.
 - **The distro is guessed** from the package manager until the user picks one.
 
-## Phase 2: extras
+## Phase 2: extras (built, waiting for review)
 
-Secret scanner, typo hall of fame, time stats, achievements, pentester edition, themes, boot log style, story and wallpaper sizes, compare with a friend, README badge.
+- [x] Secret scanner that masks what it finds and writes the removal commands
+- [x] Typo hall of fame and rarest command
+- [x] Busiest hour, longest streak, latest night
+- [x] 27 achievements, rarity badge, skill radar, vim vs nano vs Emacs
+- [x] Pentester edition, unlocked by nmap, ffuf, hashcat and friends
+- [x] Catppuccin, Dracula, Nord and Gruvbox
+- [x] neofetch and boot log pages, next to the windows from Phase 1
+- [x] X post, story and wallpaper sizes, and a GIF tour of every page
+- [x] Compare with a friend, README badge
+- [x] About 70 titles, your own title, and about 120 roasts ranked by what stands out
+- [x] New design: a pixel-art room lit by the monitor, with snow outside and a cat on top, and a printed manual for the options
 
-The secret scanner has to run inside the parser, since raw text is dropped right after parsing.
+Decisions worth knowing:
+
+- **Pages.** One card can't hold every number and stay readable, so each topic is a page.
+- **Rarity is not a comparison.** Without shared statistics there is nothing honest to compare with, so it adds up achievements. Phase 3 could change that.
+- **Friend links hold everything after the `#`.** Browsers never send that part to a server. A link is still public to whoever sees it, so the page lists exactly what is in it.
 
 ## Phase 3: opt-in anonymous stats
 

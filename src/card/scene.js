@@ -2,9 +2,8 @@
 // moment each one appears, so the live preview, the PNG and the text version
 // all come from the same place. Nothing here touches the DOM.
 import { FRAMES, geometry } from './frames.js';
+import { commandFor, fmt, PAGES } from './pages.js';
 import { makePalette } from './palette.js';
-
-const fmt = (n) => n.toLocaleString('en-US');
 
 // adv: character width / font size. size: font size / row height.
 export const FONTS = {
@@ -46,20 +45,25 @@ function wrap(text, width) {
   return lines;
 }
 
-function promptFor(user, logo, shells) {
-  if (logo.os !== 'windows') return `${user}@${logo.id}:~$ `;
+function promptFor(user, logo, shells, root) {
+  if (logo.os !== 'windows') return `${user}@${logo.id}:~${root ? '#' : '$'} `;
   return `${shells.includes('powershell') ? 'PS ' : ''}C:\\Users\\${user}> `;
 }
 
 /**
  * @param {object} o
+ * @param {string} o.page    a key of PAGES
  * @param o.stats     from computeStats()
+ * @param o.awards    from judge(), for the trophies page
  * @param o.merged    from mergeLogos()
  * @param o.logos     the logos in it
  * @param {string} o.title
  * @param {string|null} o.roast
  * @param {{user: string, shells: string[], wsl?: boolean, period: number|'recent'|'all'}} o.who
  *   period: a year, 'recent' when the history has no timestamps, or 'all' years.
+ * @param o.duel      {mine, friend, mySystems, friendSystems}, for the versus page
+ * @param o.tools     from toolkit(). When given, this is the pentester edition
+ * @param {string} o.colors  a key of COLORS
  * @param {string} o.frame   a key of FRAMES
  * @param {string} o.shape   a key of SHAPES
  * @param {boolean} o.fisheye a CRT only: glass that bulges, with the middle a little larger
@@ -67,10 +71,12 @@ function promptFor(user, logo, shells) {
  * @param {boolean} o.effects scanlines and glow
  * @param {number[]} [o.size] a custom size in place of the shape's own, for thumbnails
  */
-export function buildScene({ stats, merged, logos, title, roast, who, phosphor = 'distro', frame = 'crt', shape = '4:3', fisheye = true, wear = 'none', effects = FRAMES[frame].effects, font = FRAMES[frame].font, size: design }) {
+export function buildScene({ page = 'overview', stats, awards, merged, logos, title, roast, who, duel, tools = null, colors = 'distro', frame = 'crt', shape = '4:3', fisheye = true, wear = 'none', effects = FRAMES[frame].effects, font = FRAMES[frame].font, size: design }) {
   const geo = geometry(frame, shape, design);
   const F = FONTS[font];
-  const pal = makePalette(phosphor, logos);
+  const pal = makePalette(colors, logos, { pentest: Boolean(tools) });
+  if (duel && pal.accents?.[1] && pal.accents[1] !== pal.accent) pal.second = pal.accents[1]; // the friend's own colour
+  pal.tiers.forEach((c, i) => { pal[`tier${i}`] = c; });
   const user = cleanUser(who.user) || 'user';
   const period = PERIODS[who.period] ?? { name: String(who.period), flag: `--year ${who.period}`, sticker: String(who.period), best: 'Command of the year' };
   const [sx, sy, sw, sh] = geo.screen;
@@ -79,26 +85,19 @@ export function buildScene({ stats, merged, logos, title, roast, who, phosphor =
   const ops = [];
   const lines = []; // the text version
 
-  // --- What to say. h is the height in rows. ---
-  const kv = (key, ...value) => ({ h: 1, runs: [[`${key}: `, 'accent', true], ...value] });
-  const head = [
-    { h: 1, runs: [[user, 'accent', true], ['@', 'text'], [period.name, 'accent', true]] },
-    { h: 0.5, rule: user.length + 1 + period.name.length },
-    { h: 2.1, big: title },
-    kv(logos.some((l) => l.os === 'windows') ? 'System' : 'Distro', [systemNames(logos, who.wsl), 'text']),
-    kv('Shell', [who.shells.map((s) => SHELLS[s]).join(' + '), 'text']),
-    kv('Commands', [fmt(stats.total), 'text']),
-  ];
-  if (stats.activeDays) head.push(kv('Uptime', [`${fmt(stats.activeDays)} active day${stats.activeDays === 1 ? '' : 's'}`, 'text']));
-  if (stats.sudo !== null) head.push(kv(who.shells.every((s) => s === 'powershell' || s === 'cmd') ? 'As admin' : 'Sudo', [`${fmt(stats.sudo)} time${stats.sudo === 1 ? '' : 's'}`, 'text']));
-  const list = [];
-  if (stats.ofTheYear) list.push({ ...kv(period.best, [stats.ofTheYear.name, 'bright', true], [` x${fmt(stats.ofTheYear.count)}`, 'dim']), h: 1.12 });
-  for (const top of stats.top) list.push({ h: 1, top });
-  list.push({ h: 0.95, blocks: true });
+  // --- What to say ---
+  const { head, list, beside: narrow = false } = PAGES[page][2]({
+    stats, awards, title, user, period, tools, ...duel,
+    systems: duel?.mySystems ?? systemNames(logos, who.wsl),
+    shells: who.shells.map((s) => SHELLS[s]).join(' + '),
+    windows: logos.some((l) => l.os === 'windows'),
+    windowsShell: who.shells.every((s) => s === 'powershell' || s === 'cmd'),
+    terminal: FRAMES[frame].name,
+  });
 
   // --- Where to put it ---
   // Beside: logo left, everything else right. Stacked: the list gets the full width.
-  const beside = shape === '16:9';
+  const beside = narrow || shape === '16:9';
   const total = (rows) => rows.reduce((n, r) => n + r.h, 0);
   const width = x1 - x0;
   const roastLines = (rh) => (roast ? wrap(roast, Math.floor(width / (rh * F.size * F.adv * 1.06)) - 2) : ['']);
@@ -126,8 +125,8 @@ export function buildScene({ stats, merged, logos, title, roast, who, phosphor =
   };
 
   // --- The command that prints the card ---
-  const prompt = promptFor(user, logos[0], who.shells);
-  const cmd = `recap ${period.flag}`;
+  const prompt = promptFor(user, logos[0], who.shells, Boolean(tools));
+  const cmd = commandFor(page, period, duel?.friend);
   const ps = Math.min(1, width / ((prompt.length + cmd.length) * adv));
   const cmdX = text(prompt, x0, y0, pal.dim, { scale: ps, stretch: ps });
   const typing = [clock + 150, clock + 700, clock + 850]; // starts, done, output begins
@@ -151,6 +150,85 @@ export function buildScene({ stats, merged, logos, title, roast, who, phosphor =
     if (cells.length) ops.push({ kind: 'cells', cells, y: ly + y * cw * 2, cw, ch: cw * 2, at: clock + y * step });
   });
 
+  // --- Charts ---
+
+  /** One bar an hour. The busiest one is lit, the rest stay quiet. */
+  const hours = ({ hours: list, peak, h }, x, y, max, at) => {
+    const most = Math.max(...list);
+    const step = max / 24;
+    const floor = y + rh * (h - 1.05);
+    list.forEach((n, i) => {
+      const tall = n ? Math.max(rh * 0.08, (n / most) * rh * (h - 1.25)) : rh * 0.03;
+      ops.push({ kind: 'rise', x: x + i * step + step * 0.09, y: floor - tall, w: step * 0.82, h: tall, color: i === peak ? pal.bright : pal.accent, at: at + i * 14, dur: 380 });
+      if (i % 6 === 0) text(`${String(i).padStart(2, '0')}h`, x + i * step, floor + rh * 0.06, pal.dim, { at, scale: 0.86, stretch: 0.86 });
+    });
+    lines.push(`  By hour: ${list.map((n, i) => `${i}h ${fmt(n)}`).filter((_, i) => list[i]).join(', ')}`);
+  };
+
+  /** Six skills as a web, with the scores written at the corners. The editor war sits beside it. */
+  const radar = ({ radar: skills, war, h }, x, y, max, at) => {
+    const label = (s) => `${s.name} ${s.score}`;
+    const chars = (...at) => Math.max(...at.map((i) => label(skills[i]).length)) + 0.5;
+    const [left, right] = [chars(4, 5), chars(1, 2)];
+    const wx = x + max * 0.62;
+    const r = Math.min(rh * (h - 1.95) * 0.5, max * 0.19);
+    // Labels stand left and right of the web, as large as the room allows.
+    const small = Math.min(0.84, (wx - x - r * 1.74 - adv) / ((left + right) * adv));
+    const [cx, cy] = [x + Math.max(left * adv * small + r * 0.87, (wx - x - r * 1.74 - (left + right) * adv * small) / 3 + left * adv * small + r * 0.87), y + rh * 1.02 + r];
+    const corner = (i, k) => { const a = (i / 6) * Math.PI * 2 - Math.PI / 2; return [cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k]; };
+    const ring = (k) => skills.map((_, i) => corner(i, typeof k === 'number' ? k : k(i)));
+    for (const k of [1 / 3, 2 / 3, 1]) ops.push({ kind: 'poly', points: ring(k), stroke: pal.dim, width: 1.5, alpha: 0.55, at });
+    skills.forEach((_, i) => ops.push({ kind: 'poly', points: [[cx, cy], corner(i, 1)], stroke: pal.dim, width: 1.5, alpha: 0.35, at }));
+    const shape = ring((i) => Math.max(0.03, skills[i].score / 100));
+    ops.push({ kind: 'poly', points: shape, fill: pal.accent, stroke: pal.accent, width: rh * 0.07, from: [cx, cy], at: at + 150, dur: 600 });
+    shape.forEach(([px, py]) => ops.push({ kind: 'poly', points: Array.from({ length: 10 }, (_, i) => [px + Math.cos(i * 0.628) * rh * 0.12, py + Math.sin(i * 0.628) * rh * 0.12]), fill: pal.bright, solid: true, from: [cx, cy], at: at + 150, dur: 600 }));
+    skills.forEach((s, i) => {
+      const [px, py] = corner(i, 1);
+      const w = label(s).length * adv * small;
+      const tx = i % 3 === 0 ? px - w / 2 : px > cx ? px + adv * 0.5 : px - w - adv * 0.5;
+      const ty = i === 0 ? py - rh * 0.98 : i === 3 ? py + rh * 0.06 : py - rh * 0.46;
+      const end = text(`${s.name} `, tx, ty, pal.text, { at: at + 100, scale: small, stretch: small });
+      text(String(s.score), end, ty, pal.bright, { bold: true, at: at + 100, scale: small, stretch: small });
+    });
+    lines.push(`  Skills: ${skills.map(label).join(', ')}`);
+
+    const room = x + max - wx;
+    const line = (str, dy, color, bold) => { const scale = Math.min(1, room / (str.length * adv)); text(str, wx, y + rh * dy, color, { bold, at: at + 200, scale, stretch: scale }); };
+    line('Editor war', 0.6, pal.accent, true);
+    const best = Math.max(1, war.sides[0].count);
+    war.sides.forEach((side, i) => {
+      const dy = 1.75 + i * 1.05;
+      const nameW = adv * 6;
+      const num = fmt(side.count);
+      const full = room - nameW - adv * (fmt(best).length + 0.8);
+      const w = side.count ? Math.max(adv * 0.35, full * (side.count / best)) : adv * 0.12;
+      text(side.name, wx, y + rh * dy, side.count ? pal.text : pal.dim, { at: at + 200 });
+      ops.push({ kind: 'bar', x: wx + nameW, y: y + rh * (dy + 0.2), w, h: rh * 0.6, cell: adv, color: side.count ? pal.accent : pal.dim, at: at + 250, dur: 350 });
+      text(num, wx + nameW + w + adv * 0.6, y + rh * dy, side.count ? pal.text : pal.dim, { at: at + 250 });
+    });
+    line(war.verdict, 5.05, pal.bright);
+    lines.push(`  Editor war: ${war.sides.map((s) => `${s.name} ${fmt(s.count)}`).join(', ')}. ${war.verdict}`);
+  };
+
+  /** Two bars growing apart from a shared name in the middle. */
+  const duelRow = ({ name, a, b, show }, x, y, max, at) => {
+    const mid = x + max / 2;
+    const middle = adv * 6.5;
+    const most = Math.max(a, b) || 1;
+    const chars = Math.max(show(a).length, show(b).length) + 0.7;
+    const ns = Math.min(1, (max / 2 - middle - adv * 1.5) / (adv * chars)); // huge numbers shrink before the bars vanish
+    const room = max / 2 - middle - adv * chars * ns;
+    const small = Math.min(1, (middle * 2 - adv) / (name.length * adv));
+    text(name, mid - (name.length * adv * small) / 2, y, pal.text, { at, scale: small, stretch: small });
+    [[a, -1, pal.accent], [b, 1, pal.second]].forEach(([value, side, color]) => {
+      const w = Math.max(adv * 0.15, room * (value / most));
+      ops.push({ kind: 'bar', x: side < 0 ? mid - middle - w : mid + middle, y: y + rh * 0.2, w, h: rh * 0.6, cell: adv, back: side < 0, color, at, dur: 350 });
+      const label = show(value);
+      text(label, side < 0 ? mid - middle - w - adv * (label.length + 0.6) * ns : mid + middle + w + adv * 0.6 * ns, y, value === most && a !== b ? pal.bright : pal.text, { at, scale: ns, stretch: ns });
+    });
+    lines.push(`  ${name.padEnd(14)}${show(a)} / ${show(b)}`);
+  };
+
   // --- Rows ---
   const start = clock;
   let count = 0;
@@ -166,18 +244,31 @@ export function buildScene({ stats, merged, logos, title, roast, who, phosphor =
         const stretch = Math.min(1.95, scale * 1.5);
         text(row.big, x, y + (2.05 - stretch) * rh * 0.45, pal.bright, { bold: true, at, scale, stretch });
         lines.push(row.big);
-      } else if (row.top) {
-        const { name, count: n } = row.top;
-        const names = stats.top.map((t) => Math.min(15, t.name.length));
-        const nameW = (Math.max(...names) + 1) * adv;
-        const numW = (Math.max(...stats.top.map((t) => fmt(t.count).length)) + 0.7) * adv;
-        const w = Math.max(adv * 0.5, (max - nameW - numW) * (n / stats.top[0].count));
+      } else if (row.bar) {
+        const { name, count: n, of } = row.bar;
+        const nameW = (Math.max(...of.map((t) => Math.min(15, t.name.length))) + 1) * adv;
+        const numW = (Math.max(...of.map((t) => fmt(t.count).length)) + 0.7) * adv;
+        const w = Math.max(adv * 0.5, (max - nameW - numW) * (n / of[0].count));
         text(name.length > 15 ? `${name.slice(0, 13)}..` : name, x, y, pal.text, { at });
         ops.push({ kind: 'bar', x: x + nameW, y: y + rh * 0.2, w, h: rh * 0.6, cell: adv, color: pal.accent, at, dur: 350 });
         text(fmt(n), x + nameW + w + adv * 0.7, y, pal.text, { at });
         lines.push(`  ${name.padEnd(18)}${fmt(n)}`);
       } else if (row.blocks) {
-        pal.blocks.forEach((color, i) => ops.push({ kind: 'rect', x: x + i * adv * 3, y: y + rh * 0.36, w: adv * 3, h: rh * 0.44, color, at }));
+        const [top, h] = row.tall ? [0, 0.82] : [0.36, 0.44];
+        const wide = Math.min(adv * 3, max / 8);
+        pal[row.blocks].forEach((color, i) => ops.push({ kind: 'rect', x: x + i * wide, y: y + rh * top, w: wide, h: rh * h, color, at }));
+      } else if (row.hours) {
+        hours(row, x, y, max, at);
+      } else if (row.radar) {
+        radar(row, x, y, max, at);
+      } else if (row.versus) {
+        const [a, b] = row.versus;
+        const mid = x + max / 2;
+        const small = Math.min(1, (max / 2 - adv * 7) / (Math.max(a.length, b.length) * adv));
+        text(a, mid - adv * (a.length * small + 7), y, pal.accent, { bold: true, at, scale: small, stretch: small });
+        text(b, mid + adv * 7, y, pal.second, { bold: true, at, scale: small, stretch: small });
+      } else if (row.duel) {
+        duelRow(row.duel, x, y, max, at);
       }
       y += row.h * rh;
     }
@@ -209,5 +300,5 @@ export function buildScene({ stats, merged, logos, title, roast, who, phosphor =
   }
   ops.push({ kind: 'rect', caret: true, x: Math.min(cx + adv * 0.3, x1 + geo.pad[0] / 2 - adv), y: y - rh * 1.02, w: adv * 0.95, h: rh * 0.94, color: pal.text, at: clock });
 
-  return { geo, ops, pal, font: F, frame, fisheye, wear: FRAMES[frame].crt ? wear : 'none', effects, brand: brandFor(logos), sticker: period.sticker, gap, typing: [typing[0], typing[2]], duration: clock + 100, text: lines.join('\n') };
+  return { geo, ops, pal, page, pentest: Boolean(tools), font: F, frame, fisheye, wear: FRAMES[frame].crt ? wear : 'none', effects, brand: tools ? 'Pentester Edition' : brandFor(logos), sticker: period.sticker, gap, typing: [typing[0], typing[2]], duration: clock + 100, text: lines.join('\n') };
 }

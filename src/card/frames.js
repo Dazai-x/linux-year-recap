@@ -141,7 +141,9 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
     label(g, scene.brand, l + 4, chin + 1.6, { size: 29, weight: 800, color: 'rgba(255,255,255,.4)' });
     label(g, scene.brand, l + 4, chin, { size: 29, weight: 800, color: f.label });
   }
-  if (w > 900) {
+  if (scene.pentest) {
+    tape(g, mx, chin);
+  } else if (w > 900) {
     for (let i = 0; i < 9; i++) {
       g.fillStyle = line(0.6);
       box(g, mx - 90 + i * 20, chin - 11, 7, 22, 3.5);
@@ -185,6 +187,30 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
     for (const [px, py] of [[tw / 2 - 25, -26], [tw / 2 - 23, -9], [tw / 2 + 1, -6]]) g.lineTo(px, py);
     g.fill();
   }
+  g.restore();
+}
+
+/** Hazard tape, for the pentester edition. */
+function tape(g, x, y) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(-0.018);
+  shadow(g, 5, 2, 'rgba(20,14,0,.5)');
+  g.fillStyle = '#f7c81e';
+  g.fillRect(-215, -25, 430, 50);
+  g.shadowColor = 'transparent';
+  g.beginPath();
+  g.rect(-215, -25, 430, 50);
+  g.clip();
+  for (const from of [-245, 167]) {
+    for (let i = 0; i < 2; i++) {
+      g.fillStyle = '#15130c';
+      g.beginPath();
+      for (const [dx, dy] of [[0, 25], [16, 25], [46, -25], [30, -25]]) g.lineTo(from + i * 32 + dx, dy);
+      g.fill();
+    }
+  }
+  label(g, 'AUTHORISED TARGETS ONLY', 0, 0, { size: 21, weight: 800, align: 'center', color: '#15130c', max: 300 });
   g.restore();
 }
 

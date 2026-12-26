@@ -1,26 +1,31 @@
 import data from './data/logos.json';
 import { FRAMES, SHAPES } from './card/frames.js';
-import { accentOf, makePalette } from './card/palette.js';
-import { CardRenderer, drawIcon, exportGif, exportPng, LIVE } from './card/render.js';
-import { buildScene, cleanUser, FONTS, SHELLS } from './card/scene.js';
+import { PAGES } from './card/pages.js';
+import { accentOf, COLORS, inkFor, makePalette } from './card/palette.js';
+import { CardRenderer, drawIcon, LIVE } from './card/render.js';
+import { buildScene, cleanUser, FONTS, SHELLS, systemNames } from './card/scene.js';
+import { judge, toolkit } from './core/awards.js';
 import { demoHistory } from './core/demo.js';
 import { mergeLogos, moveBorder } from './core/merge.js';
 import { decodeHistory, parseHistory } from './core/parse.js';
-import { earnedTitles, roasts } from './core/persona.js';
+import { cleanTitle, earnedTitles, TITLES } from './core/persona.js';
+import { roasts } from './core/roasts.js';
 import { computeStats, defaultYear, guessDistro, listYears } from './core/stats.js';
-import { BACKDROPS, Room } from './room.js';
+import { Room } from './room.js';
+import { drawDiagram } from './ui/diagram.js';
+import { $, check, choices, fmt, make, options, radio, still } from './ui/dom.js';
+import { initExport } from './ui/export.js';
+import { initFriends } from './ui/friends.js';
+import { drawSecrets } from './ui/secrets.js';
 
-const $ = (id) => document.getElementById(id);
-const fmt = (n) => n.toLocaleString('en-US');
 const LOGOS = new Map(data.logos.map((l) => [l.id, l]));
 const MAX_FILE = 64 * 1024 * 1024;
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 const isWindowsShell = (s) => s === 'powershell' || s === 'cmd';
 
 // Everything the page knows. It lives in this tab and is gone when it closes.
 const state = {
   demo: true,
-  sources: [], // one per file or paste: { shell, entries, commands }
+  sources: [], // one per file or paste: { shell, entries, commands, secrets, exact }
   commands: [], // all of them together
   year: null,
   undated: false, // with a year picked, also count commands that have no date
@@ -34,24 +39,36 @@ const state = {
   shares: [50, 50],
   style: 'split',
   seed: 4,
+  page: 'overview',
+  edition: false, // the pentester edition, once it is unlocked
   title: null, // null means the best match
+  ownTitle: '', // typed by hand. Wins over everything
   roast: 0,
   roastOn: true,
+  friend: null, // from a friend's link
   frame: 'crt',
   shape: '4:3',
   glass: 'fisheye', // CRT only
   condition: 'none', // CRT only
-  phosphor: 'distro',
+  colors: 'distro',
   font: null, // null means whatever suits the window
   effects: null,
 };
 const touched = new Set(); // choices the user made, so a new file doesn't undo them
 
 const renderer = new CardRenderer($('card'));
-const room = new Room($('room'), still, () => $('card').getBoundingClientRect());
+const PAPER = '#dedfda';
+/** Where the monitor stands on the page, without the clear margin around it. */
+const room = new Room($('room'), still, () => {
+  const box = $('card').getBoundingClientRect();
+  const [x, y, w, h] = scene?.geo.outer ?? [0, 0, 1, 1];
+  const k = box.width / (scene?.geo.w ?? 1);
+  return { x: box.x + x * k, y: box.y + y * k, width: w * k, height: h * k, right: document.querySelector('.stage').getBoundingClientRect().right, front: $('replay').getBoundingClientRect().top - 9 };
+});
 let scene;
 let stats;
 let facts; // about the loaded history: { years, undated, sudo, auto }
+let now; // what the card says at the moment: { titles, title, why, awards, tools, period, accent }
 let started = null; // when the current power-on began, or null when finished
 
 // --- Drawing ---------------------------------------------------------------
@@ -59,23 +76,47 @@ let started = null; // when the current power-on began, or null when finished
 const systems = () => state.systems.map((id) => LOGOS.get(id));
 const merge = (style = state.style) => mergeLogos(systems(), { style, shares: state.shares, seed: state.seed });
 
-function sceneOptions() {
+/** Works out what the card says, apart from how it looks. */
+function think() {
   const logos = systems();
   const windows = logos.filter((l) => l.os === 'windows').length;
-  const linux = logos.length - windows;
-  const titles = earnedTitles(stats, { linux, windows, wsl: state.wsl });
-  const title = titles.find((t) => t.title === state.title) ?? titles[0];
-  const lines = roasts(stats);
+  const titles = earnedTitles(stats, { linux: logos.length - windows, windows, wsl: state.wsl });
+  const own = cleanTitle(state.ownTitle).trim();
+  const chosen = titles.find((t) => t.title === state.title);
+  now = {
+    titles,
+    title: own || state.title || titles[0].title,
+    why: own ? 'Your own title. Nobody can argue with it.' : state.title && !chosen ? 'You picked this one yourself. No questions asked.' : (chosen ?? titles[0]).why,
+    awards: judge(stats, logos),
+    tools: toolkit(stats),
+    period: state.year ?? (facts.years.length ? 'all' : 'recent'),
+  };
+}
+
+/** Everything buildScene() needs. `more` overrides any of it, for thumbnails and exports. */
+function sceneFor(more = {}) {
+  const lines = roasts(stats, systems());
+  const page = more.page ?? state.page;
+  const both = page === 'versus' ? versusOptions() : {};
+  const logos = both.logos ?? systems();
+  return buildScene({
+    page, stats, awards: now.awards, logos, merged: merge(), title: now.title,
+    roast: state.roastOn ? lines[state.roast % lines.length] : null,
+    who: { user: state.user, shells: state.shells, wsl: state.wsl, period: now.period },
+    tools: state.edition ? now.tools : null,
+    colors: state.colors, frame: state.frame, shape: state.shape, fisheye: state.glass === 'fisheye', wear: state.condition,
+    font: state.font ?? undefined, effects: state.effects ?? undefined,
+    ...both, ...more,
+  });
+}
+
+/** A versus card merges the first logo of each side. */
+function versusOptions() {
+  const theirs = state.friend.systems.map((id) => LOGOS.get(id));
+  const logos = theirs[0].id === state.systems[0] ? [theirs[0]] : [systems()[0], theirs[0]];
   return {
-    titles, title,
-    options: {
-      stats, logos, merged: merge(),
-      title: title.title,
-      roast: state.roastOn ? lines[state.roast % lines.length] : null,
-      who: { user: state.user, shells: state.shells, wsl: state.wsl, period: state.year ?? (facts.years.length ? 'all' : 'recent') },
-      phosphor: state.phosphor, frame: state.frame, shape: state.shape, fisheye: state.glass === 'fisheye', wear: state.condition,
-      font: state.font ?? undefined, effects: state.effects ?? undefined,
-    },
+    logos, merged: mergeLogos(logos, { style: 'split', seed: state.seed }), roast: null,
+    duel: { mine: friends.mine(), friend: state.friend, mySystems: systemNames(systems(), state.wsl), friendSystems: systemNames(theirs, false) },
   };
 }
 
@@ -93,14 +134,17 @@ function paint() {
   // Two soft dips while the tube warms up. Gentle on purpose: no hard flashing.
   const flicker = scene.effects && t < 1000 ? 1 - 0.14 * Math.max(0, Math.sin(t / 75)) * (1 - t / 1000) : 1;
   const over = t >= scene.duration;
+  // The room is lit by what is on the screen.
+  room.setGlow(over ? 1 : t < 380 ? 0.04 : 0.34 + 0.66 * Math.max(0, (t - scene.typing[1]) / (scene.duration - scene.typing[1])));
   renderer.draw(scene, { t: over ? Infinity : t, width, crt: LIVE, flicker });
   if (over) started = null;
   else requestAnimationFrame(paint);
 }
 
-function powerOn() {
+/** @param {number} skip milliseconds to jump over, such as the tube warming up */
+function powerOn(skip = 0) {
   const running = started !== null;
-  started = still.matches ? null : performance.now();
+  started = still.matches ? null : performance.now() - skip;
   if (!running || started === null) paint();
 }
 
@@ -120,32 +164,29 @@ function misbehave() {
 }
 
 let lastLook = '';
-let lastArt = '';
 
-/** Rebuilds the card and the controls. `replay` runs the power-on again. */
+/** Rebuilds the card and the controls. `replay` runs the animation again. */
 function update({ replay = false } = {}) {
-  const { titles, title, options } = sceneOptions();
-  scene = buildScene(options);
+  if (state.page === 'versus' && !state.friend) state.page = 'overview';
+  think();
+  if (!now.tools) state.edition = false;
+  scene = sceneFor();
+  now.accent = scene.pal.accent;
   $('cardText').textContent = scene.text;
-  $('why').textContent = title.why;
   document.querySelector('.stage').style.setProperty('--ratio', scene.geo.w / scene.geo.h);
 
-  const look = scene.pal.glows.join();
-  if (look !== lastLook) {
-    lastLook = look;
-    room.setColors(scene.pal.glows);
-    document.body.style.setProperty('--accent', scene.pal.accent);
+  if (scene.pal.accent !== lastLook) {
+    lastLook = scene.pal.accent;
+    room.setColor(lastLook);
+    document.body.style.setProperty('--light', lastLook);
+    document.body.style.setProperty('--spot', inkFor(lastLook, PAPER));
   }
-  const art = JSON.stringify([state.systems, state.style, state.seed]);
-  if (art !== lastArt) {
-    lastArt = art;
-    // The background wanders between the merge styles, or re-draws a single logo.
-    room.setArt(state.systems.length > 1 ? [state.style, ...['diagonal', 'glitch', 'split', 'fill'].filter((s) => s !== state.style)].map(merge) : [options.merged]);
-  }
+  room.redraw();
 
-  drawControls(titles);
-  drawThumbs(options);
-  if (replay) powerOn();
+  drawControls();
+  friends.draw();
+  drawThumbs();
+  if (replay) powerOn(replay === 'print' ? 640 : 0);
   else if (started === null) paint();
 }
 
@@ -161,22 +202,34 @@ function recount() {
   };
 }
 
-// The window pictures are real cards, drawn small once things settle.
+// The pictures in the menus are real cards, drawn small once things settle.
 const thumbs = new CardRenderer(document.createElement('canvas'));
 let thumbTimer;
-function drawThumbs(options) {
+function drawThumbs() {
   clearTimeout(thumbTimer);
-  const queue = Object.keys(FRAMES);
+  const dpr = Math.min(2, Math.max(1.5, devicePixelRatio || 1));
+  const jobs = [
+    ...Object.keys(FRAMES).map((frame) => () => {
+      const small = sceneFor({ frame, font: undefined, effects: undefined, shape: '4:3', size: FRAMES[frame].crt ? [800, 600] : [520, 390] });
+      small.brand = 'Recap'; // the full name would run into the window buttons
+      thumbs.draw(small, { width: 130 * dpr });
+      return [radio('frame', frame), 0, 0, thumbs.canvas.width, thumbs.canvas.height];
+    }),
+    ...Object.keys(PAGES).filter((page) => page !== 'versus' || state.friend).map((page) => () => {
+      const small = sceneFor({ page, frame: 'plasma', font: 'jetbrains', effects: false, shape: '4:3', size: [860, 720], roast: null });
+      const k = (170 * dpr) / small.geo.w;
+      thumbs.draw(small, { width: 170 * dpr });
+      return [radio('page', page), ...small.geo.screen.map((v) => Math.round(v * k))]; // only what is on the screen
+    }),
+  ];
   const next = () => {
-    const frame = queue.shift();
-    if (!frame) return;
-    const small = buildScene({ ...options, frame, font: undefined, effects: undefined, shape: '4:3', size: FRAMES[frame].crt ? [800, 600] : [520, 390] });
-    small.brand = 'Recap'; // the full name would run into the window buttons
-    thumbs.draw(small, { width: 130 * Math.min(2, Math.max(1.5, devicePixelRatio || 1)) });
-    const to = $('frame').querySelector(`[value="${frame}"]`).parentElement.querySelector('canvas');
-    to.width = thumbs.canvas.width;
-    to.height = thumbs.canvas.height;
-    to.getContext('2d').drawImage(thumbs.canvas, 0, 0);
+    const job = jobs.shift();
+    if (!job) return;
+    const [input, x, y, w, h] = job();
+    const to = input.parentElement.querySelector('canvas');
+    to.width = w;
+    to.height = h;
+    to.getContext('2d').drawImage(thumbs.canvas, -x, -y);
     thumbTimer = setTimeout(next);
   };
   thumbTimer = setTimeout(next, 260);
@@ -184,30 +237,19 @@ function drawThumbs(options) {
 
 // --- Controls --------------------------------------------------------------
 
-/** Makes an element. Text always goes in as text, never as HTML. */
-function make(tag, props = {}, ...children) {
-  const el = Object.assign(document.createElement(tag), props);
-  el.append(...children);
-  return el;
-}
-
-/** Radio buttons in a fieldset. `content(value)` adds a picture above the label. */
-function choices(id, list, pick, content = () => []) {
-  for (const [value, label] of list) {
-    const input = make('input', { type: 'radio', name: id, value });
-    input.addEventListener('change', () => pick(value));
-    $(id).append(make('label', {}, input, ...content(value), make('span', { textContent: label })));
-  }
-}
-const check = (id, value) => { $(id).querySelector(`[value="${value}"]`).checked = true; };
 const choose = (key, value) => { state[key] = value; touched.add(key); update(); };
 
-function options(select, list, value) {
-  select.replaceChildren(...list.map(([v, label]) => make('option', { value: v, textContent: label })));
-  select.value = value;
-}
+const PAGE_HINTS = {
+  overview: 'The numbers, your command of the year and the commands you used most.',
+  clock: 'Your day hour by hour, your longest streak and your latest night.',
+  skills: 'Six skills, scored by how much of your year went into each, and the editor war.',
+  trophies: 'Your best achievements, typos and rarest command. Rarity adds up your achievements. It is not a comparison with other people.',
+  neofetch: 'The classic layout. CPU and GPU are your two busiest commands, and memory is sudo out of everything.',
+  boot: 'Your year as a boot log.',
+  versus: 'You against a friend.',
+};
 
-function drawControls(titles) {
+function drawControls() {
   // History
   $('sources').replaceChildren(...(state.demo ? [] : state.sources.map((source, i) => {
     const remove = make('button', { type: 'button', textContent: 'Remove', ariaLabel: `Remove ${SHELLS[source.shell]} history` });
@@ -223,7 +265,17 @@ function drawControls(titles) {
   $('fileLabel').textContent = state.demo ? 'Choose a history file' : 'Add another file';
   $('forget').hidden = state.demo;
 
-  // You
+  // Card
+  check('page', state.page);
+  radio('page', 'versus').disabled = !state.friend;
+  radio('page', 'versus').parentElement.lastElementChild.textContent = state.friend ? 'Versus' : 'Versus needs a friend';
+  $('pageHint').textContent = PAGE_HINTS[state.page];
+  $('editionBox').hidden = !now.tools;
+  $('edition').checked = state.edition;
+  if (now.tools) $('editionLabel').textContent = `Pentester edition, unlocked by ${now.tools.slice(0, 2).map((c) => c.name).join(' and ')}`;
+  drawTitles();
+  $('why').textContent = now.why;
+  $('roastNext').disabled = !state.roastOn;
   const { years } = facts;
   $('yearField').hidden = !years.length;
   const list = years.map(({ year, count }) => [String(year), `${year} (${fmt(count)} commands)`]);
@@ -233,8 +285,9 @@ function drawControls(titles) {
   $('undated').checked = state.undated;
   $('undatedLabel').textContent = `Also count ${fmt(facts.undated)} commands that have no date`;
   for (const box of $('shells').querySelectorAll('input')) box.checked = state.shells.includes(box.value);
-  options($('title'), titles.map(({ title }) => [title, title]), titles.some((t) => t.title === state.title) ? state.title : titles[0].title);
-  $('roastNext').disabled = !state.roastOn;
+  const { awards } = now;
+  $('awardCount').textContent = `Achievements: ${awards.earned.length} of ${awards.list.length}, ${awards.rank.toLowerCase()} card`;
+  $('awards').replaceChildren(...[...awards.earned, ...awards.list.filter((a) => !a.earned)].map((a) => make('li', { className: a.earned ? 'got' : '' }, make('b', { textContent: a.name }), make('small', { textContent: a.earned ? a.tier : `${a.tier}, locked` }), make('span', { textContent: a.how }))));
 
   // Systems
   const full = state.systems.length === 3;
@@ -256,8 +309,21 @@ function drawControls(titles) {
   $('glass').hidden = $('condition').hidden = !frame.crt;
   $('effects').checked = state.effects ?? frame.effects;
   check('font', state.font ?? frame.font);
+  drawDiagram($('figure'), { ratio: scene.geo.w / scene.geo.h, shape: state.shape, crt: Boolean(frame.crt), fisheye: state.glass === 'fisheye', condition: state.condition, effects: state.effects ?? frame.effects });
+  for (const id of Object.keys(COLORS)) {
+    const c = makePalette(id, systems()).blocks;
+    radio('colors', id).parentElement.querySelector('i').style.setProperty('--swatch', `linear-gradient(90deg, ${[1, 2, 3, 4].map((n, i) => `${c[id === 'green' || id === 'amber' ? n * 2 - 1 : n]} ${i * 25}% ${i * 25 + 25}%`).join(', ')})`);
+  }
 
   drawList();
+}
+
+function drawTitles() {
+  const earned = now.titles.map((t) => t.title);
+  const group = (label, list) => make('optgroup', { label }, ...list.map((title) => make('option', { value: title, textContent: title })));
+  $('title').replaceChildren(group('You earned these', earned), group('Every other title', TITLES.filter((t) => !earned.includes(t))));
+  $('title').value = state.title ?? earned[0];
+  $('title').disabled = Boolean(cleanTitle(state.ownTitle).trim());
 }
 
 /** The commands menu: show, hide, or leave each one to the numbers. */
@@ -297,10 +363,9 @@ function drawList() {
   if (!rows.length) $('list').append(make('li', { textContent: 'No command by that name.' }));
   if (focus) $('list').querySelector(`[data-act="${focus[1]}"][data-name="${CSS.escape(focus[0])}"]`)?.focus();
 
-  const auto = computeBest();
+  const auto = (state.best ? facts.auto : stats.ofTheYear?.name) ?? 'none';
   options($('best'), [['', `Automatic (${auto})`], ...stats.visible.slice(0, 60).map((c) => [c.name, `${c.name} (${fmt(c.count)})`])], state.best && stats.ofTheYear?.name === state.best ? state.best : '');
 }
-const computeBest = () => (state.best ? facts.auto : stats.ofTheYear?.name) ?? 'none';
 
 /** Small previews of each merge style, and the bar that divides the logos. */
 function drawMerge() {
@@ -333,8 +398,8 @@ function drawMerge() {
     names.slice(1).forEach((logo, i) => {
       const input = make('input', { type: 'range', min: 0, max: 100, ariaLabel: `Border between ${names[i].name} and ${logo.name}` });
       input.addEventListener('input', () => {
-        const now = JSON.parse(box.dataset.percents);
-        state.shares = [...(offset ? [state.shares[0]] : []), ...moveBorder(now, i, Number(input.value))];
+        const was = JSON.parse(box.dataset.percents);
+        state.shares = [...(offset ? [state.shares[0]] : []), ...moveBorder(was, i, Number(input.value))];
         update();
       });
       bar.append(input);
@@ -386,12 +451,13 @@ function useSources() {
     state.wsl = Boolean(linux.length && windows) || computeStats(linux).count(['explorer', 'wslpath', 'wslview', 'clip', 'wsl']) > 0;
   }
   if (!state.demo && !touched.has('user')) $('user').value = state.user = 'user';
+  drawSecrets(state.demo ? [] : sources);
   update({ replay: true });
 }
 
-/** @param {{text: string, name: string}[]} found */
+/** @param {{text: string, name: string}[]} found a name means it came from a file */
 function load(found) {
-  const parts = found.map(({ text, name }) => parseHistory(text, { filename: name })).filter((p) => p.commands.length);
+  const parts = found.map(({ text, name }) => ({ ...parseHistory(text, { filename: name }), exact: Boolean(name) })).filter((p) => p.commands.length);
   if (!parts.length) {
     say('No commands found there. Check that it is a bash, zsh, fish or PowerShell history.', true);
     return;
@@ -401,8 +467,8 @@ function load(found) {
   state.demo = false;
   useSources();
   const entries = parts.reduce((n, p) => n + p.entries, 0);
-  const dated = facts.years.length > 0;
-  say(`Read ${fmt(entries)} ${entries === 1 ? 'entry' : 'entries'}. Only command names and times were kept, and the text itself is already gone.${dated ? '' : ' There are no dates in it, so the card says "recent history".'}`);
+  const clean = parts.every((p) => !p.secrets.length);
+  say(`Read ${fmt(entries)} ${entries === 1 ? 'entry' : 'entries'}. Only command names and times were kept, and the text itself is already gone.${facts.years.length ? '' : ' There are no dates in it, so the card says "recent history".'}${clean ? ' No passwords or tokens spotted.' : ''}`);
 }
 
 async function loadFiles(files) {
@@ -482,12 +548,17 @@ $('forget').addEventListener('click', () => {
 
 // --- Other inputs ----------------------------------------------------------
 
+/** Keeps a text field to what the card can show, without moving the cursor more than needed. */
+function typed(id, clean, key) {
+  $(id).addEventListener('input', (e) => {
+    const value = clean(e.target.value);
+    if (value !== e.target.value) e.target.value = value;
+    choose(key, value);
+  });
+}
 $('user').value = state.user;
-$('user').addEventListener('input', (e) => {
-  const clean = cleanUser(e.target.value);
-  if (clean !== e.target.value) e.target.value = clean;
-  choose('user', clean);
-});
+typed('user', cleanUser, 'user');
+typed('ownTitle', cleanTitle, 'ownTitle');
 $('year').addEventListener('change', (e) => {
   state.year = e.target.value ? Number(e.target.value) : null;
   state.roast = 0;
@@ -496,8 +567,15 @@ $('year').addEventListener('change', (e) => {
 });
 $('undated').addEventListener('change', (e) => { state.undated = e.target.checked; recount(); update(); });
 $('title').addEventListener('change', (e) => { state.title = e.target.value; update(); });
+$('titleNext').addEventListener('click', () => {
+  const list = now.titles.map((t) => t.title);
+  state.title = list[(list.indexOf(now.title) + 1) % list.length];
+  $('ownTitle').value = state.ownTitle = '';
+  update();
+});
 $('roastOn').addEventListener('change', (e) => { state.roastOn = e.target.checked; update(); });
 $('roastNext').addEventListener('click', () => { state.roast++; update(); });
+$('edition').addEventListener('change', (e) => { state.edition = e.target.checked; update({ replay: 'print' }); });
 $('wsl').addEventListener('change', (e) => { touched.add('systems'); state.wsl = e.target.checked; update(); });
 $('effects').addEventListener('change', (e) => { state.effects = e.target.checked; update(); });
 $('find').addEventListener('input', drawList);
@@ -510,13 +588,13 @@ $('swap').addEventListener('click', () => {
   update();
 });
 $('reseed').addEventListener('click', () => { state.seed++; update(); });
-$('replay').addEventListener('click', powerOn);
+$('replay').addEventListener('click', () => powerOn());
 
 for (const logo of data.logos) {
   const icon = document.createElement('canvas');
   const pal = makePalette('distro', [logo]);
   drawIcon(icon, mergeLogos([logo]), (c) => pal.ink(0, c.k), 92);
-  const button = make('button', { type: 'button' }, icon, make('span', { textContent: logo.name }));
+  const button = make('button', { type: 'button' }, make('span', { className: 'icon' }, icon), make('span', { textContent: logo.name }));
   button.dataset.id = logo.id;
   button.addEventListener('click', () => {
     const on = state.systems.includes(logo.id);
@@ -528,8 +606,9 @@ for (const logo of data.logos) {
   $(logo.os).append(button);
 }
 
-const canvasPicture = () => [document.createElement('canvas')];
+const canvasPicture = () => [make('span', { className: 'icon' }, document.createElement('canvas'))];
 choices('style', [['split', 'Split'], ['diagonal', 'Slices'], ['glitch', 'Glitch'], ['fill', 'Fill']], (v) => choose('style', v), canvasPicture);
+choices('page', Object.entries(PAGES).map(([id, [name]]) => [id, name]), (v) => { state.page = v; update({ replay: 'print' }); }, canvasPicture);
 choices('frame', Object.entries(FRAMES).map(([id, f]) => [id, f.name]), (v) => {
   // A new window brings its own font and effects. Change them after, if you like.
   state.font = state.effects = null;
@@ -544,11 +623,10 @@ choices('shape', Object.keys(SHAPES).map((s) => [s, s]), (v) => choose('shape', 
 });
 choices('condition', [['none', 'Normal'], ['aged', 'Old'], ['cracked', 'Cracked']], (v) => choose('condition', v));
 choices('glass', [['fisheye', 'Fish-eye'], ['flat', 'Flat']], (v) => choose('glass', v));
-choices('phosphor', [['distro', 'System'], ['green', 'Green'], ['amber', 'Amber']], (v) => choose('phosphor', v));
+choices('colors', Object.entries(COLORS), (v) => choose('colors', v), () => [document.createElement('i')]);
 choices('font', Object.entries(FONTS).map(([id, f]) => [id, f.family]), (v) => choose('font', v));
-choices('backdrop', Object.entries(BACKDROPS), (v) => room.setMode(v));
-check('backdrop', 'silk');
-for (const id of ['style', 'frame', 'shape', 'glass', 'condition', 'phosphor']) check(id, state[id]);
+$('lamp').addEventListener('change', (e) => room.setLight(e.target.checked));
+for (const id of ['style', 'page', 'frame', 'shape', 'glass', 'condition', 'colors']) check(id, state[id]);
 
 for (const [value, label] of Object.entries(SHELLS)) {
   const input = make('input', { type: 'checkbox', value });
@@ -574,112 +652,46 @@ $('tabs').addEventListener('click', (e) => {
   const at = tabs.indexOf(e.target);
   if (at < 0) return;
   e.preventDefault();
-  $('scroll').scrollTo({ top: groups[at].offsetTop - $('scroll').offsetTop, behavior: still.matches ? 'auto' : 'smooth' });
+  $('scroll').scrollTo({ top: groups[at].offsetTop, behavior: still.matches ? 'auto' : 'smooth' });
 });
 function followScroll() {
   const box = $('scroll');
   const line = box.scrollTop + 90;
   const end = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
-  let at = groups.findLastIndex((g) => g.offsetTop - box.offsetTop <= line);
+  let at = groups.findLastIndex((g) => g.offsetTop <= line);
   if (end) at = groups.length - 1;
   tabs.forEach((a, i) => { a.ariaCurrent = i === Math.max(0, at) ? 'true' : null; });
 }
 $('scroll').addEventListener('scroll', followScroll, { passive: true });
 
-// --- Export and sharing ----------------------------------------------------
-
-const FORMATS = { png: ['Image', 'PNG'], gif: ['Animation', 'GIF'] };
-let format = 'png';
-let made = {}; // finished files for the card as it is now: { png: { file, url }, gif: ... }
-let take = 0; // goes up when a film is no longer wanted
-
-function exportSay(message) { $('exportStatus').textContent = message; }
+// --- Sharing ---------------------------------------------------------------
 
 function postText() {
   const best = stats.ofTheYear ? ` My top command was ${stats.ofTheYear.name}.` : '';
-  const span = state.year ?? 'my shell history';
   const site = /^https:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? `\n${location.origin}` : '';
-  return `${$('title').value}: ${fmt(stats.total)} commands in ${span}.${best}\n\n#LinuxYearRecap${site}`;
+  return `${now.title}: ${fmt(stats.total)} commands in ${state.year ?? 'my shell history'}.${best}\n\n#LinuxYearRecap${site}`;
 }
 
-function ready(on) {
-  $('filming').hidden = on;
-  for (const id of ['download', 'post']) $(id).ariaDisabled = String(!on);
-  for (const id of ['share', 'copy']) $(id).disabled = !on;
+const friends = initFriends({
+  state, update,
+  isSystem: (id) => LOGOS.has(id),
+  nameOf: (id) => LOGOS.get(id).name,
+  current: () => ({ stats, ...now }),
+});
+initExport({
+  scene: sceneFor, postText, say,
+  period: () => state.year ?? 'recent',
+  tour: () => ['overview', ...(stats.time ? ['clock'] : []), 'skills', 'trophies', ...(state.friend ? ['versus'] : [])],
+});
+
+/** Opens a friend's card from the link. The part after # never reaches a server. */
+function openLink() {
+  if (!location.hash.startsWith('#vs')) return;
+  const ok = friends.accept(location.hash);
+  if (ok) say(`${state.friend.user} sent you a card. ${state.demo ? 'You are seeing it next to sample data. Load your own history to compare for real.' : ''}`);
+  else say('That link holds no card we can read. Ask your friend to copy it again.', true);
 }
-
-/** Makes the chosen format, unless it is there already, and shows it. */
-async function prepare() {
-  const wanted = format;
-  const mine = ++take;
-  $('download').textContent = `Download ${FORMATS[wanted][1]}`;
-  $('copy').hidden = wanted === 'gif' || !(navigator.clipboard?.write && window.ClipboardItem); // no clipboard takes GIFs
-  if (!made[wanted]) {
-    $('progress').value = 0;
-    ready(false);
-    const blob = wanted === 'png' ? await exportPng(scene) : await exportGif(scene, (share) => {
-      if (mine === take) $('progress').value = share;
-      return mine === take;
-    });
-    if (!blob || mine !== take) return;
-    const file = new File([blob], `year-recap-${state.year ?? 'recent'}.${wanted}`, { type: blob.type });
-    made[wanted] = { file, url: URL.createObjectURL(blob) };
-  }
-  const { file, url } = made[wanted];
-  $('shot').src = url;
-  $('download').href = url;
-  $('download').download = file.name;
-  const canShare = matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] });
-  $('share').hidden = !canShare;
-  $('download').classList.toggle('main', !canShare);
-  ready(true);
-}
-
-const failed = () => {
-  $('dialog').close();
-  say("The card couldn't be exported. Your browser may be blocking canvas access; try a private window.", true);
-};
-
-choices('format', Object.entries(FORMATS).map(([id, [label]]) => [id, label]), (v) => {
-  format = v;
-  exportSay('');
-  prepare().catch(failed);
-});
-
-$('export').addEventListener('click', () => {
-  Object.values(made).forEach(({ url }) => URL.revokeObjectURL(url));
-  made = {};
-  $('post').href = `https://x.com/intent/post?text=${encodeURIComponent(postText())}`;
-  exportSay('');
-  check('format', format);
-  $('shot').removeAttribute('src');
-  $('dialog').showModal();
-  prepare().catch(failed);
-});
-$('dialog').addEventListener('close', () => { take++; });
-
-$('download').addEventListener('click', () => exportSay('Saved to your downloads. If nothing happened, press and hold the picture (or right-click it) to save it.'));
-$('post').addEventListener('click', () => {
-  $('download').click(); // the link itself opens X in a new tab
-  exportSay(`X can't receive files from a website, so attach ${made[format].file.name} from your downloads to the post.`);
-});
-$('share').addEventListener('click', async () => {
-  try {
-    await navigator.share({ files: [made[format].file], text: postText() });
-  } catch (error) {
-    if (error.name !== 'AbortError') exportSay("Your phone didn't accept the file. Download it and share it from your gallery.");
-  }
-});
-$('copy').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': made.png.file })]);
-    exportSay('Copied. Paste it into your post.');
-  } catch {
-    exportSay("Your browser didn't allow copying. Download the image instead.");
-  }
-});
-$('close').addEventListener('click', () => $('dialog').close());
-$('dialog').addEventListener('click', (e) => { if (e.target === $('dialog')) $('dialog').close(); });
+addEventListener('hashchange', openLink);
 
 // --- Start -----------------------------------------------------------------
 
@@ -700,7 +712,8 @@ async function goOffline() {
 const fonts = ['400 20px VT323', '400 20px "JetBrains Mono"', '700 20px "JetBrains Mono"', '800 20px Archivo'];
 await Promise.race([Promise.allSettled(fonts.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 3000))]);
 startOver();
+openLink();
 followScroll();
 setTimeout(misbehave, 9000);
-new ResizeObserver(() => { if (started === null) paint(); }).observe($('card'));
+new ResizeObserver(() => { if (started === null) paint(); room.redraw(); }).observe($('card'));
 goOffline();

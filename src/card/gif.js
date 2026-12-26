@@ -207,15 +207,16 @@ export class GifEncoder {
  * The film: which moment of a scene each frame shows, and for how long. The
  * prompt waits, the command is typed, the card prints, then the cursor blinks.
  * @param {{typing: number[], duration: number}} scene
+ * @param {number} blinks how long the finished card stays, in half-seconds or so
  * @returns {{t: number, delay: number, caret: boolean}[]}
  */
-export function filmstrip({ typing: [typeAt, printAt], duration }) {
+export function filmstrip({ typing: [typeAt, printAt], duration }, blinks = 9) {
   const frames = [
     { t: typeAt - 1, delay: 420, caret: true },
     { t: typeAt - 1, delay: 320, caret: false },
     { t: typeAt - 1, delay: 320, caret: true },
   ];
   for (let t = typeAt; t < duration; t += t < printAt ? 46 : 74) frames.push({ t, delay: 80, caret: true });
-  for (let i = 0; i < 9; i++) frames.push({ t: Infinity, delay: 560, caret: i % 2 === 0 });
+  for (let i = 0; i < blinks; i++) frames.push({ t: Infinity, delay: 560, caret: i % 2 === 0 });
   return frames;
 }

@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { demoHistory } from '../src/core/demo.js';
 import { parseHistory } from '../src/core/parse.js';
-import { earnedTitles, roasts } from '../src/core/persona.js';
+import { cleanTitle, earnedTitles, TITLES } from '../src/core/persona.js';
+import { roasts } from '../src/core/roasts.js';
+import { KNOWN } from '../src/core/known.js';
 import { computeStats, defaultYear, guessDistro, isShowable, listYears } from '../src/core/stats.js';
 
 const at = (y, m = 5, d = 1) => new Date(y, m, d, 12).getTime() / 1000;
@@ -15,7 +17,7 @@ test('counts totals, top five, sudo and command of the year', () => {
   assert.equal(s.sudo, 1);
   assert.deepEqual(s.top.map((c) => c.name), ['ls', 'cd', 'git', 'vim', 'cat']);
   assert.equal(s.ofTheYear.name, 'git'); // ls and cd are too ordinary to win
-  assert.equal(s.activeDays, null); // no timestamps, no time stats
+  assert.equal(s.time, null); // no timestamps, no time stats
 });
 
 test('a year keeps only its own commands', () => {
@@ -23,14 +25,14 @@ test('a year keeps only its own commands', () => {
   assert.deepEqual(listYears(list), [{ year: 2026, count: 4 }, { year: 2025, count: 3 }]);
   const s = computeStats(list, { year: 2026 });
   assert.equal(s.total, 4);
-  assert.equal(s.activeDays, 1);
+  assert.equal(s.time.activeDays, 1);
 });
 
 test('undated commands can join a year, but never the time stats', () => {
   const list = [...make({ ls: 3 }, at(2026)), ...make({ winget: 4 })];
   assert.equal(computeStats(list, { year: 2026 }).total, 3);
   const s = computeStats(list, { year: 2026, undated: true });
-  assert.deepEqual([s.total, s.activeDays, s.perDay], [7, 1, 3]);
+  assert.deepEqual([s.total, s.time.activeDays, s.time.perDay], [7, 1, 3]);
 });
 
 test('the default year is last year in January', () => {
@@ -80,10 +82,45 @@ test('titles match the habits', () => {
   assert.equal(earnedTitles(computeStats(root))[0].title, 'Sudo Addict');
 });
 
+test('a habit offers several titles, and all of them exist and fit', () => {
+  const vim = earnedTitles(computeStats(make({ vim: 40, foo: 60 }))).map((t) => t.title);
+  assert.deepEqual(vim.slice(0, 3), ['Vim Hostage', 'Modal Citizen', ':wq Survivor']);
+  for (const t of vim) assert.ok(TITLES.includes(t), t);
+  assert.ok(TITLES.length > 60);
+  for (const t of TITLES) assert.equal(cleanTitle(t), t); // short enough, and in the card's fonts
+});
+
+test('titles people type are cleaned', () => {
+  assert.equal(cleanTitle('  The   Café Hacker'), 'The Café Hacker');
+  assert.equal(cleanTitle('a\u202Eb\u200Bc\n\u0000d 😀'), 'abcd ');
+  assert.equal(cleanTitle('x'.repeat(99)).length, 28);
+});
+
 test('roasts use real numbers and there is always one', () => {
   assert.equal(roasts(computeStats(make({ ls: 2140 })))[0], "You ran ls 2,140 times. The files didn't move.");
-  assert.equal(roasts(computeStats(make({ foo: 1 }))).length > 0, true);
+  assert.equal(roasts(computeStats(make({ foo: 60 }))).length > 0, true);
   assert.equal(roasts(computeStats([])).length, 1);
+});
+
+test('the first roast is about what stands out, not what is most common', () => {
+  const everyday = { ls: 300, cd: 320, git: 300, cat: 90, foo: 1000 };
+  assert.match(roasts(computeStats(make({ ...everyday, hashcat: 60 })))[0], /hashcat/);
+  assert.match(roasts(computeStats(make({ ...everyday, sl: 70 })))[0], /train/);
+  const nights = make(everyday).map((c, i) => ({ ...c, t: new Date(2026, 3, 1 + (i % 28), i % 2 ? 2 : 1, 5).getTime() / 1000 }));
+  assert.match(roasts(computeStats(nights))[0], /after midnight/);
+  assert.match(roasts(computeStats(make({ ls: 12, cd: 9 }, at(2026, 2)).map((c) => ({ ...c, t: new Date(2026, 1, 3, 2).getTime() / 1000 }))))[0], /Only 21 commands/); // even though all of it was at night
+});
+
+test('every roast fits the card and has no gaps in it', () => {
+  const logos = ['arch', 'omarchy', 'gentoo', 'nixos', 'debian', 'ubuntu', 'fedora', 'kali', 'linuxmint', 'manjaro', 'void', 'steamos', 'windows_95', 'windows_11'].map((id) => ({ id, os: id.startsWith('win') ? 'windows' : 'linux' }));
+  const all = make(Object.fromEntries([...KNOWN].map((name) => [name, 40]))).map((c, i) => ({ ...c, s: i % 5 === 0, t: new Date(2026, 0, 1 + (i % 90), i % 5, 40).getTime() / 1000 }));
+  const lines = roasts(computeStats([...all, ...make({ gti: 9, dokcer: 4 })]), logos);
+  assert.ok(lines.length > 100, `${lines.length} roasts`);
+  for (const line of lines) {
+    assert.ok(line.length <= 100, line);
+    assert.doesNotMatch(line, /undefined|NaN|null|\{n\}/, line);
+  }
+  assert.equal(new Set(lines).size, lines.length);
 });
 
 test('the distro guess follows the package manager', () => {
@@ -97,7 +134,7 @@ test('the demo goes through the real parser', () => {
     const years = listYears(h.commands);
     assert.deepEqual([h.shell, years.length, years[0].year], ['zsh', 1, 2026]);
     const s = computeStats(h.commands, { year: 2026 });
-    assert.ok(s.total > 10000 && s.activeDays > 200);
+    assert.ok(s.total > 10000 && s.time.activeDays > 200);
     assert.equal(s.ofTheYear.name, 'nmap');
     assert.equal(earnedTitles(s, { linux: 2 })[0].title, 'Packet Whisperer');
   }

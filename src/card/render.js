@@ -3,7 +3,7 @@
 // fillText, so nothing from a history file can become markup.
 import { drawFrame, drawLight, FRAMES } from './frames.js';
 import { mix } from './palette.js';
-import { buildPalette, filmstrip, GifEncoder } from './gif.js';
+import { drawRoom, lightRoom, rgb } from './dusk.js';
 import { drawCracks, drawDirt, shatter, shiftShards } from './wear.js';
 
 export const LIVE = { glow: 0.8, scanline: 0.2, pitch: 3, dark: 0.5, strip: 3 };
@@ -86,7 +86,31 @@ function drawOps(g, scene, t, caret) {
       g.fillRect(op.x, op.y, op.w, op.h);
     } else if (op.kind === 'bar') {
       const w = op.w * (1 - (1 - done) ** 3);
-      for (let x = 0; x < w; x += op.cell) g.fillRect(op.x + x, op.y, Math.min(op.cell * 0.84, w - x), op.h);
+      for (let x = 0; x < w; x += op.cell) {
+        const cell = Math.min(op.cell * 0.84, w - x);
+        g.fillRect(op.back ? op.x + op.w - x - cell : op.x + x, op.y, cell, op.h);
+      }
+    } else if (op.kind === 'rise') {
+      const h = op.h * (1 - (1 - done) ** 3);
+      g.fillRect(op.x, op.y + op.h - h, op.w, h);
+    } else if (op.kind === 'poly') {
+      const grow = op.from ? 1 - (1 - done) ** 3 : 1;
+      const [fx, fy] = op.from ?? [0, 0];
+      g.beginPath();
+      for (const [x, y] of op.points) g.lineTo(fx + (x - fx) * grow, fy + (y - fy) * grow);
+      g.closePath();
+      if (op.fill) {
+        g.globalAlpha = op.solid ? 1 : 0.28;
+        g.fillStyle = op.fill;
+        g.fill();
+      }
+      if (op.stroke) {
+        g.globalAlpha = op.alpha ?? 1;
+        g.strokeStyle = op.stroke;
+        g.lineWidth = op.width;
+        g.stroke();
+      }
+      g.globalAlpha = 1;
     }
   }
 }
@@ -120,18 +144,24 @@ function glassPath(g, [x, y, w, h], bend, r, grow = 0) {
   g.closePath();
 }
 
-function drawBackdrop(g, { geo: { w, h }, pal }) {
-  g.fillStyle = '#0a0b12';
-  g.fillRect(0, 0, w, h);
-  [[0, 0.1, 0.75], [1, 0.05, 0.7], [0.35, 1.1, 0.7]].forEach(([x, y, r], i) => {
-    const color = pal.glows[i];
-    const glow = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * Math.max(w, h) * 0.8);
-    glow.addColorStop(0, `${color}e6`);
-    glow.addColorStop(0.45, `${color}66`);
-    glow.addColorStop(1, `${color}00`);
-    g.fillStyle = glow;
-    g.fillRect(0, 0, w, h);
-  });
+/**
+ * Paints the room behind an exported card.
+ * @param {number[]} card where the card goes: x, y, width, height
+ * @param {number} pixel how many picture pixels one room pixel covers
+ */
+export function drawBackdrop(g, w, h, card, color, pixel) {
+  const small = document.createElement('canvas');
+  small.width = Math.ceil(w / pixel);
+  small.height = Math.ceil(h / pixel);
+  const [x, y, cw, ch] = card.map((v) => Math.round(v / pixel));
+  const room = lightRoom(small.width, small.height, { x, y, w: cw, h: ch });
+  const sg = small.getContext('2d');
+  const image = sg.createImageData(small.width, small.height);
+  drawRoom(image, room, rgb(color), { t: 40 });
+  sg.putImageData(image, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(small, 0, 0, small.width * pixel, small.height * pixel);
+  g.imageSmoothingEnabled = true;
 }
 
 export class CardRenderer {
@@ -170,7 +200,7 @@ export class CardRenderer {
     };
 
     // The frame never moves, so it is drawn once and reused.
-    const key = JSON.stringify([W, H, scene.frame, scene.fisheye, scene.wear, scene.sticker, scene.brand, pal.glows, pal.accent, backdrop]);
+    const key = JSON.stringify([W, H, scene.frame, scene.fisheye, scene.wear, scene.sticker, scene.brand, pal.glows, pal.accent, scene.pentest, backdrop]);
     if (key !== this.frameKey || !cache.frame) {
       const c = layer(cache, 'frame', W, H).getContext('2d');
       c.setTransform(k, 0, 0, k, 0, 0);
@@ -178,10 +208,16 @@ export class CardRenderer {
       this.frameKey = key;
     }
     const g = canvas.getContext('2d');
-    g.setTransform(k, 0, 0, k, 0, 0);
-    g.clearRect(0, 0, geo.w, geo.h);
-    if (backdrop) drawBackdrop(g, scene);
     g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, W, H);
+    if (backdrop) {
+      const look = `${W}x${H}${pal.accent}${geo.outer}`;
+      if (look !== this.backdropKey) {
+        this.backdropKey = look;
+        drawBackdrop(layer(cache, 'backdrop', W, H).getContext('2d'), W, H, geo.outer.map((v) => v * k), pal.accent, Math.max(2, Math.round(k * 3)));
+      }
+      g.drawImage(cache.backdrop, 0, 0);
+    }
     g.drawImage(cache.frame, 0, 0);
 
     const [sx, sy, sw, sh] = geo.screen;
@@ -204,7 +240,7 @@ export class CardRenderer {
       base.addColorStop(1, pal.screen);
       pg.fillStyle = base;
     } else {
-      pg.fillStyle = frame.bg;
+      pg.fillStyle = pal.bg ?? frame.bg;
       pg.globalAlpha = frame.alpha;
     }
     pg.fillRect(0, 0, pw, ph);
@@ -309,7 +345,7 @@ export class CardRenderer {
   bendOnto(g, pic, pw, ph, { bend, zoom }, strip, tired) {
     const bent = layer(this.cache, 'bent', pw, ph);
     const bg = bent.getContext('2d');
-    bg.imageSmoothingQuality = g.imageSmoothingQuality = 'high';
+    bg.imageSmoothingQuality = g.imageSmoothingQuality = 'low'; // strips are drawn almost one to one
     const source = (n) => n * (1 - zoom * (1 - n * n)); // which part of the picture lands at n, from -1 to 1
     for (let y = 0; y < ph; y += strip) {
       const n = (y + strip / 2 - ph / 2) / (ph / 2);
@@ -345,44 +381,4 @@ export function drawIcon(canvas, merged, ink, height) {
     g.fillStyle = ink(c);
     if (!drawCell(g, c.c, (x * cell) / 2, y * cell, cell / 2, cell)) g.fillRect((x * cell) / 2, y * cell, cell / 2 + 0.6, cell + 0.6);
   }));
-}
-
-const MAX_BYTES = 4.8e6; // X refuses images over 5 MB
-
-/** Renders the finished card to a PNG blob, as large as sharing sites accept. */
-export async function exportPng(scene) {
-  const { w, h } = scene.geo;
-  for (const side of [2400, 2000, 1700, 1400]) {
-    const canvas = document.createElement('canvas');
-    new CardRenderer(canvas).draw(scene, { width: Math.round((w * side) / Math.max(w, h)), crt: EXPORT, backdrop: true });
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
-    if (!blob) throw new Error('no-image');
-    if (blob.size < MAX_BYTES || side === 1400) return blob;
-  }
-}
-
-/**
- * Films the card: the command is typed, the output prints, the cursor blinks.
- * @param {(share: number) => boolean} progress called with 0 to 1; return false to stop
- * @returns {Promise<Blob|null>} null when stopped
- */
-export async function exportGif(scene, progress) {
-  const { w, h } = scene.geo;
-  const width = Math.round((w * 1080) / Math.max(w, h));
-  const canvas = document.createElement('canvas');
-  const g = canvas.getContext('2d', { willReadFrequently: true });
-  const film = new CardRenderer(canvas);
-  const shoot = ({ t, caret }) => {
-    film.draw(scene, { t, caret, width, crt: EXPORT, backdrop: true });
-    return g.getImageData(0, 0, canvas.width, canvas.height).data;
-  };
-  const frames = filmstrip(scene);
-  const palette = buildPalette([shoot(frames[0]), shoot(frames.at(-1))]);
-  const gif = new GifEncoder(canvas.width, canvas.height, palette);
-  for (const [i, frame] of frames.entries()) {
-    gif.add(shoot(frame), frame.delay);
-    if (!progress((i + 1) / frames.length)) return null;
-    await new Promise((resolve) => setTimeout(resolve)); // let the page breathe
-  }
-  return new Blob([gif.finish()], { type: 'image/gif' });
 }
