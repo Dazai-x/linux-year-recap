@@ -20,7 +20,7 @@ import { drawDiagram } from './ui/diagram.js';
 import { $, check, choices, fmt, make, options, radio, still } from './ui/dom.js';
 import { initExport } from './ui/export.js';
 import { initFriends } from './ui/friends.js';
-import { icon } from './ui/icons.js';
+import { icon, wmIcon } from './ui/icons.js';
 import { initIntro } from './ui/intro.js';
 import { drawSecrets } from './ui/secrets.js';
 import { Spider } from './ui/spider.js';
@@ -42,9 +42,10 @@ const state = {
   best: null, // the command of the year. null means work it out
   user: 'tux',
   shells: ['zsh'],
-  wm: 'auto', // a name, '' for none, or auto to guess it
-  ownWm: '', // typed by hand. Wins over the list
+  wm: 'auto', // a name, '' for none, auto to guess it, or custom for the one below
+  ownWm: '', // typed by hand
   systems: ['arch', 'kali'],
+  unsure: false, // the history doesn't say which distro it is, so plain Linux stands in
   wsl: false,
   shares: [50, 50],
   style: 'split',
@@ -103,7 +104,7 @@ function think() {
     title: own || state.title || titles[0].title,
     why: own ? 'Your own title. Nobody can argue with it.' : state.title && !chosen ? 'You picked this one yourself. No questions asked.' : (chosen ?? titles[0]).why,
     wmGuess,
-    wm: cleanWm(state.ownWm).trim() || (state.wm === 'auto' ? wmGuess ?? '' : state.wm),
+    wm: state.wm === 'auto' ? wmGuess ?? '' : state.wm === 'custom' ? cleanWm(state.ownWm).trim() : state.wm,
     awards: judge(stats, logos),
     tools: toolkit(stats),
     period: state.year ?? (facts.years.length ? 'all' : 'recent'),
@@ -394,18 +395,21 @@ function drawControls() {
   $('undated').checked = state.undated;
   $('undatedLabel').textContent = `Also count ${fmt(facts.undated)} commands that have no date`;
   for (const box of $('shells').querySelectorAll('input')) box.checked = state.shells.includes(box.value);
-  $('wm').options[0].textContent = now.wmGuess ? `Guess: ${now.wmGuess}` : 'Guess: nothing found';
-  $('wm').value = state.wm;
-  $('wm').disabled = Boolean(cleanWm(state.ownWm).trim());
+  check('wm', state.wm);
+  $('ownWmBox').hidden = state.wm !== 'custom';
+  $('wmNow').replaceChildren(wmIcon(state.wm === 'auto' ? now.wmGuess ?? 'auto' : state.wm, 1.5),
+    { auto: now.wmGuess ? `${now.wm} (guess)` : 'No idea', custom: now.wm || 'Your own', '': 'Not on the card' }[state.wm] ?? now.wm);
   const { awards } = now;
   $('awardCount').textContent = `Achievements: ${awards.earned.length} of ${awards.list.length}, ${awards.rank.toLowerCase()} card`;
   $('awards').replaceChildren(...[...awards.earned, ...awards.list.filter((a) => !a.earned)].map((a) => make('li', { className: a.earned ? 'got' : '' }, make('b', { textContent: a.name }), make('small', { textContent: a.earned ? a.tier : `${a.tier}, locked` }), make('span', { textContent: a.how }))));
 
   // Systems
   const full = state.systems.length === 3;
-  $('systemHint').textContent = full ? 'That is all three. Remove one to swap in another.' : 'Pick up to three and they merge into one logo.';
+  $('systemHint').textContent = state.unsure ? "Your history doesn't say which distro you use. Pick yours."
+    : full ? 'That is all three. Remove one to swap in another.' : 'Pick up to three and they merge into one logo.';
+  $('pickDistro').hidden = !state.unsure;
   for (const button of document.querySelectorAll('.tiles button')) {
-    const at = state.systems.indexOf(button.dataset.id);
+    const at = state.unsure && button.dataset.id === 'linux' ? -1 : state.systems.indexOf(button.dataset.id);
     button.ariaPressed = String(at >= 0);
     button.dataset.n = at >= 0 && state.systems.length > 1 ? at + 1 : '';
     button.disabled = at < 0 && full;
@@ -557,9 +561,9 @@ function useSources() {
   if (!state.demo && !touched.has('systems')) {
     const linux = sources.filter((s) => !isWindowsShell(s.shell)).flatMap((s) => s.commands);
     const windows = sources.some((s) => isWindowsShell(s.shell));
-    const guess = linux.length ? guessDistro(computeStats(linux)) : null;
-    const found = [guess ?? (linux.length && windows ? 'ubuntu' : null), windows ? 'windows_11' : null].filter(Boolean);
-    if (found.length) setSystems([...new Set(found)]);
+    const distro = linux.length ? guessDistro(computeStats(linux)) : null;
+    state.unsure = Boolean(linux.length) && !distro;
+    setSystems([...new Set([state.unsure ? 'linux' : distro, windows ? 'windows_11' : null].filter(Boolean))]);
     state.wsl = Boolean(linux.length && windows) || computeStats(linux).count(['explorer', 'wslpath', 'wslview', 'clip', 'wsl']) > 0;
   }
   if (!state.demo && !touched.has('user')) $('user').value = state.user = 'user';
@@ -612,7 +616,7 @@ function startOver() {
   state.demo = true;
   forgetChoices();
   state.sources = [parseHistory(demoHistory())];
-  if (!touched.has('systems')) { setSystems(['arch', 'kali']); state.wsl = false; }
+  if (!touched.has('systems') || state.unsure) { setSystems(['arch', 'kali']); state.wsl = state.unsure = false; }
   if (!touched.has('user')) $('user').value = state.user = 'tux';
   useSources();
 }
@@ -674,8 +678,20 @@ $('user').value = state.user;
 typed('user', cleanUser, 'user');
 typed('ownTitle', cleanTitle, 'ownTitle');
 typed('ownWm', cleanWm, 'ownWm');
-$('wm').append(make('option', { value: 'auto' }), make('option', { value: '', textContent: 'Leave it out' }), ...Object.entries(WMS).map(([label, list]) => make('optgroup', { label }, ...list.map((name) => make('option', { value: name, textContent: name })))));
-$('wm').addEventListener('change', (e) => choose('wm', e.target.value));
+
+const wmTile = (name) => [make('span', { className: 'icon' }, wmIcon(name))];
+choices('wm', [['auto', 'Guess'], ['custom', 'Custom'], ['', 'None']], (v) => choose('wm', v), wmTile);
+$('wm').append($('ownWmBox')); // right under the tile that opens it
+for (const [group, names] of Object.entries(WMS)) {
+  $('wm').append(make('h3', { textContent: group }));
+  choices('wm', names.map((name) => [name, name]), (v) => choose('wm', v), wmTile);
+}
+radio('wm', 'custom').parentElement.addEventListener('click', (e) => {
+  if (!e.detail) return; // arrow keys walk past this tile, and shouldn't end up in the text field
+  e.preventDefault();
+  choose('wm', 'custom');
+  $('ownWm').focus();
+});
 $('year').addEventListener('change', (e) => {
   state.year = e.target.value ? Number(e.target.value) : null;
   state.roast = 0;
@@ -714,9 +730,16 @@ for (const logo of data.logos) {
   const icon = document.createElement('canvas');
   const pal = makePalette('distro', [logo]);
   drawIcon(icon, mergeLogos([logo]), (c) => pal.ink(0, c.k), 92);
-  const button = make('button', { type: 'button' }, make('span', { className: 'icon' }, icon), make('span', { textContent: logo.name }));
+  const button = make('button', { type: 'button' }, make('span', { className: 'icon' }, icon), make('span', { textContent: logo.id === 'linux' ? 'Not listed' : logo.name }));
   button.dataset.id = logo.id;
   button.addEventListener('click', () => {
+    if (state.unsure && logo.os === 'linux') { // the answer takes the place of the stand-in
+      state.unsure = false;
+      touched.add('systems');
+      setSystems(state.systems.map((id) => (id === 'linux' ? logo.id : id)));
+      update();
+      return;
+    }
     const on = state.systems.includes(logo.id);
     if (on && state.systems.length === 1) return; // a card needs a logo
     touched.add('systems');
@@ -725,6 +748,11 @@ for (const logo of data.logos) {
   });
   $(logo.os).append(button);
 }
+$('pickDistro').prepend(icon('unsure'));
+$('pickDistro').addEventListener('click', () => {
+  goTo($('systems'));
+  $('linux').querySelector('button').focus({ preventScroll: true });
+});
 
 const canvasPicture = () => [make('span', { className: 'icon' }, document.createElement('canvas'))];
 choices('style', [['split', 'Split'], ['diagonal', 'Slices'], ['glitch', 'Glitch'], ['fill', 'Fill']], (v) => choose('style', v), canvasPicture);
@@ -794,8 +822,11 @@ $('tabs').addEventListener('click', (e) => {
   const at = tabs.indexOf(e.target);
   if (at < 0) return;
   e.preventDefault();
-  $('scroll').scrollTo({ top: groups[at].offsetTop, behavior: still.matches ? 'auto' : 'smooth' });
+  goTo(groups[at]);
 });
+function goTo(group) {
+  $('scroll').scrollTo({ top: group.offsetTop, behavior: still.matches ? 'auto' : 'smooth' });
+}
 function followScroll() {
   const box = $('scroll');
   const line = box.scrollTop + 90;

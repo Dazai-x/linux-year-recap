@@ -1,6 +1,7 @@
 // What the card prints. Each page is a head, which sits beside the logo, and a
 // list, which gets the full width under it. Rows are plain data; scene.js knows
 // how to place them. h is a row's height.
+import { isDesktop } from '../core/wm.js';
 import { bootLog, editorWar, skillRadar } from '../core/awards.js';
 import { GROUPS } from '../core/known.js';
 import { clockText, dayText } from '../core/time.js';
@@ -9,7 +10,7 @@ export const fmt = (n) => n.toLocaleString('en-US');
 const plural = (n, one) => `${fmt(n)} ${one}${n === 1 ? '' : 's'}`;
 const kv = (key, ...value) => ({ h: 1, runs: [[`${key}: `, 'accent', true], ...value] });
 // Not bold like the other names: bold closes the gaps in a pixel W and M.
-const wm = (name) => ({ h: 1, runs: [['WM: ', 'accent'], [name, 'text']] });
+const wm = (name) => (isDesktop(name) ? kv('DE', [name, 'text']) : { h: 1, runs: [['WM: ', 'accent'], [name, 'text']] });
 const BLOCKS = { h: 0.95, blocks: 'blocks' };
 
 function names({ user, period, title }) {

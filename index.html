@@ -28,6 +28,7 @@
       </div>
       <canvas id="spider" aria-hidden="true"></canvas>
       <div class="keys">
+        <button id="pickDistro" class="key" type="button" hidden>Pick your distro</button>
         <button id="replay" class="key" type="button">Replay</button>
         <button id="export" class="key enter" type="button">Export card</button>
       </div>
@@ -106,13 +107,14 @@
           </label>
           <label class="check" id="undatedBox"><span id="undatedLabel"></span> <input id="undated" type="checkbox"></label>
           <fieldset id="shells" class="seg"><legend>Shell</legend></fieldset>
-          <label class="field">Window manager
-            <select id="wm"></select>
-          </label>
-          <div class="with one">
-            <label for="ownWm" class="sr">Type your own window manager</label>
-            <input id="ownWm" type="text" maxlength="20" placeholder="or type your own" autocomplete="off" autocapitalize="off" spellcheck="false">
-          </div>
+          <details id="wmBox" open>
+            <summary><span>Window manager</span><span id="wmNow"></span></summary>
+            <fieldset id="wm" class="picks wms"><legend class="sr">Window manager</legend></fieldset>
+            <div id="ownWmBox" hidden>
+              <label for="ownWm" class="sr">Name of your window manager</label>
+              <input id="ownWm" type="text" maxlength="20" placeholder="type its name" autocomplete="off" autocapitalize="off" spellcheck="false">
+            </div>
+          </details>
           <details>
             <summary id="awardCount">Achievements</summary>
             <ul id="awards" tabindex="0" aria-label="Achievements"></ul>

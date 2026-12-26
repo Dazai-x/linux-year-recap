@@ -30,7 +30,7 @@ Decisions that differ from the spec or add to it:
 - **Shapes and window styles** were planned for Phase 2 and are here already.
 - **"Fill" and sliders.** The first logo is always the shape, so sliders appear only with three distros, to divide the other two.
 - **Pasted `history` output** is read too, because that is what people paste.
-- **The distro is guessed** from the package manager until the user picks one.
+- **The distro is guessed** from the package manager until the user picks one. `apt` says too little, because dozens of distros use it. Then the card shows plain Tux and asks.
 
 ## Phase 2: extras (done)
 

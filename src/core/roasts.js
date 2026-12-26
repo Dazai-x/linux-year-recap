@@ -105,6 +105,7 @@ const LINES = {
 
 // What your systems say about you.
 const SYSTEMS = {
+  linux: "Plain Linux. Even your history won't say which one.",
   arch: 'You use Arch. We know. Everyone at the table knows.',
   omarchy: "Omarchy: someone else's dotfiles, your whole personality.",
   gentoo: 'This card took less time than your last emerge.',

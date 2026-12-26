@@ -66,6 +66,7 @@ main { height: 100dvh; overflow: clip; display: grid; grid-template: minmax(0, 1
 .keys { z-index: 1; display: flex; justify-content: center; gap: 12px; }
 .key { min-height: 54px; padding: 0 22px 6px; font-size: 27px; background: #dccfae; box-shadow: var(--edge), inset 3px 3px #f6eeda, inset -3px 0 #b5a57f, inset 0 -9px #a08f68; }
 .key.enter { padding-inline: 32px; background: var(--light); box-shadow: var(--edge), inset 3px 3px color-mix(in srgb, var(--light) 45%, #fff), inset -3px 0 color-mix(in srgb, var(--light) 72%, #000), inset 0 -9px color-mix(in srgb, var(--light) 60%, #000); }
+#pickDistro { gap: 12px; background: #ffcd75; box-shadow: var(--edge), inset 3px 3px #ffe9bd, inset -3px 0 #d99f45, inset 0 -9px #c08632; }
 .key:hover { filter: brightness(1.08); background-color: #e6dabb; }
 .key.enter:hover { background: var(--light); }
 .key:active { transform: translateY(5px); box-shadow: var(--edge), inset 3px 3px rgb(255 255 255 / .4), inset 0 -4px rgb(26 28 44 / .35); }
@@ -195,7 +196,17 @@ legend i, .check i { flex: none; display: inline-grid; place-items: center; widt
 .tiles button[aria-pressed=true] > span:last-child, .picks label:has(:checked) > span:last-child { margin-top: 5px; padding: 1px 6px 3px; background: var(--k); color: var(--paper); }
 .tiles button:disabled, .picks label:has(:disabled) { opacity: .32; }
 .tiles button[data-n]:not([data-n=''])::after { content: attr(data-n); position: absolute; z-index: 2; top: -4px; left: -4px; width: 24px; line-height: 24px; background: var(--k); color: #fff; font-size: 23px; }
-.picks input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+/* The window managers: closed until you want to change it */
+#wmBox > summary { min-height: 44px; }
+#wmBox > summary::before { order: 3; }
+#wmNow { margin-left: auto; display: flex; align-items: center; gap: 9px; font: 400 23px/1 VT323, monospace; }
+#wmNow canvas { max-width: 24px; max-height: 24px; object-fit: contain; background: #12131f; padding: 3px; box-sizing: content-box; }
+.wms { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); padding-top: 14px; }
+.wms .icon { aspect-ratio: 1; --pad: 15%; }
+.wms h3, #ownWmBox { grid-column: 1 / -1; }
+.wms h3 { margin-top: 6px; }
+.icon canvas.px { width: calc(100% - 2 * var(--pad)) !important; height: calc(100% - 2 * var(--pad)) !important; }
+.picks input[type=radio] { position: absolute; opacity: 0; width: 1px; height: 1px; }
 
 /* One bar, split between the logos. Drag a border to change the shares. */
 #mergeBox { display: grid; gap: 18px; }
@@ -306,7 +317,9 @@ progress::-moz-progress-bar { background: var(--light); }
   main { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
   .stage { grid-template-rows: auto auto; padding: max(12px, env(safe-area-inset-top)) 12px 17px; gap: 13px; }
   .view { height: min(40dvh, calc((100vw - 24px) / var(--ratio))); }
+  .keys { flex-wrap: wrap; }
   .key { min-height: 46px; font-size: 25px; }
+  #pickDistro { flex-basis: 100%; }
   .panel { display: grid; grid-template-rows: auto minmax(0, 1fr); box-shadow: 0 -3px var(--k), 0 -6px color-mix(in srgb, var(--light) 60%, var(--k)), 0 -9px var(--k); }
   nav { position: static; display: flex; gap: 3px; background: var(--k); padding-bottom: 3px; }
   nav a, nav a[aria-current] { flex: 1 1 0; flex-direction: column-reverse; justify-content: center; gap: 4px; height: 57px; padding: 0; box-shadow: inset 0 3px rgb(255 255 255 / .5); font-size: clamp(13px, 4vw, 19px); line-height: 1; }

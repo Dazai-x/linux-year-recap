@@ -81,9 +81,11 @@ export function computeStats(commands, { year = null, undated = false, hidden = 
   };
 }
 
+// apt is missing on purpose: Debian, Ubuntu, Mint, Kali and many more use it, so
+// it says nothing about which one you run.
 const PACKAGE_MANAGERS = {
-  pacman: 'arch', yay: 'arch', paru: 'arch', dnf: 'fedora', yum: 'fedora', apt: 'ubuntu', 'apt-get': 'ubuntu',
-  nala: 'debian', emerge: 'gentoo', 'xbps-install': 'void', apk: 'alpine', zypper: 'opensuse', 'nixos-rebuild': 'nixos',
+  pacman: 'arch', yay: 'arch', paru: 'arch', dnf: 'fedora', yum: 'fedora',
+  emerge: 'gentoo', 'xbps-install': 'void', apk: 'alpine', zypper: 'opensuse', 'nixos-rebuild': 'nixos',
   winget: 'windows_11', choco: 'windows_11', scoop: 'windows_11',
 };
 

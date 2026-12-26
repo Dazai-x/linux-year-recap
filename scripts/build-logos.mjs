@@ -47,6 +47,8 @@ const DISTROS = [
   ['mx', 'MX'],
   ['rocky', 'Rocky'],
   ['elementary', 'elementary'],
+  // Plain Tux, for a distro that isn't here or that nobody told us yet.
+  ['linux', 'Linux', { accent: 'yellow' }],
   // fastfetch gives every Windows logo yellow keys. Use the logo's own colour.
   ['windows_11', 'Windows 11', { os: 'windows', accent: 'blue' }],
   ['windows_8', 'Windows 10', { os: 'windows', accent: 'cyan' }],

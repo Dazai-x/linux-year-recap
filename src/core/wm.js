@@ -1,10 +1,9 @@
-// Window managers: the ones to pick from, and a guess from the history.
+// Desktops and window managers: the ones to pick from, and a guess from the history.
 import { cleanTitle } from './persona.js';
 
-/** Spelled the way fastfetch prints them. */
 export const WMS = {
+  Desktops: ['KDE', 'GNOME', 'Xfce', 'Cinnamon', 'MATE', 'COSMIC', 'Budgie', 'LXQt', 'Pantheon', 'Enlightenment'],
   Tiling: ['Hyprland', 'Sway', 'niri', 'i3', 'bspwm', 'dwm', 'awesome', 'Qtile', 'xmonad', 'herbstluftwm', 'River', 'LeftWM'],
-  Desktops: ['KWin', 'Mutter', 'Xfwm4', 'Muffin', 'Marco', 'COSMIC', 'Gala', 'Enlightenment'],
   Floating: ['Openbox', 'Fluxbox', 'IceWM', 'labwc', 'Wayfire', 'Window Maker'],
   'Windows and macOS': ['DWM', 'GlazeWM', 'komorebi', 'AeroSpace', 'yabai'],
 };
@@ -14,12 +13,16 @@ export const WMS = {
 const SIGNS = {
   Hyprland: ['hyprctl', 'hyprpm', 'Hyprland', 'hyprland'], Sway: ['swaymsg', 'sway'], niri: ['niri'], i3: ['i3-msg', 'i3'], bspwm: ['bspc', 'bspwm'],
   dwm: ['dwm'], awesome: ['awesome-client', 'awesome'], Qtile: ['qtile'], xmonad: ['xmonad'], herbstluftwm: ['herbstclient'], River: ['riverctl'], LeftWM: ['leftwm', 'leftwm-command'],
-  KWin: ['kwin_wayland', 'kwin_x11', 'plasmashell', 'kquitapp5', 'kquitapp6', 'kwriteconfig5', 'kwriteconfig6'], Mutter: ['gnome-shell', 'gnome-extensions'], Xfwm4: ['xfwm4', 'xfconf-query', 'xfce4-panel'],
-  Muffin: ['cinnamon'], Marco: ['marco'], Openbox: ['openbox'], Fluxbox: ['fluxbox', 'fluxbox-remote'], IceWM: ['icewm', 'icewmbg'], labwc: ['labwc'], Wayfire: ['wayfire'],
+  KDE: ['startplasma-wayland', 'startplasma-x11', 'kwin_wayland', 'kwin_x11', 'plasmashell', 'kquitapp5', 'kquitapp6', 'kwriteconfig5', 'kwriteconfig6'],
+  GNOME: ['gnome-shell', 'gnome-session', 'gnome-extensions'], Xfce: ['startxfce4', 'xfwm4', 'xfconf-query', 'xfce4-panel'], Cinnamon: ['cinnamon'], MATE: ['marco', 'mate-panel'],
+  Budgie: ['budgie-panel'], LXQt: ['startlxqt', 'lxqt-session', 'lxqt-panel'], Openbox: ['openbox'], Fluxbox: ['fluxbox', 'fluxbox-remote'], IceWM: ['icewm', 'icewmbg'], labwc: ['labwc'], Wayfire: ['wayfire'],
   GlazeWM: ['glazewm'], komorebi: ['komorebic', 'komorebi'], AeroSpace: ['aerospace'], yabai: ['yabai'],
 };
 // Systems that come with one desktop only.
-const SHIPS = { omarchy: 'Hyprland', xubuntu: 'Xfwm4', elementary: 'Gala' };
+const SHIPS = { omarchy: 'Hyprland', xubuntu: 'Xfce', elementary: 'Pantheon' };
+
+/** Desktops get a DE line on the card and the others a WM line, as in fastfetch. */
+export const isDesktop = (name) => WMS.Desktops.some((d) => d.toLowerCase() === name.toLowerCase());
 
 /** The one the commands point to, or the one the system comes with, or null. */
 export function guessWm(stats, systems = []) {

@@ -8,7 +8,7 @@ export const DISTROS = {
   gentoo: 'Gentoo', pop: 'Pop!_OS', opensuse: 'openSUSE', void: 'Void', alpine: 'Alpine', parrot: 'Parrot',
   zorin: 'Zorin', garuda: 'Garuda', nobara: 'Nobara', steamos: 'SteamOS', pikaos: 'PikaOS', vanilla: 'Vanilla OS',
   ultramarine: 'Ultramarine', secureblue: 'secureblue', asahi: 'Asahi', artix: 'Artix', mx: 'MX', rocky: 'Rocky',
-  elementary: 'elementary', windows_11: 'Windows 11', windows_8: 'Windows 10', windows: 'Windows 7',
+  elementary: 'elementary', linux: 'Linux', windows_11: 'Windows 11', windows_8: 'Windows 10', windows: 'Windows 7',
   windows_95: 'Windows 95',
 };
 export const SHELLS = { bash: 'bash', zsh: 'zsh', fish: 'fish', powershell: 'PowerShell', cmd: 'cmd' };

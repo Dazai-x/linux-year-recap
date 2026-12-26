@@ -1,5 +1,6 @@
 // Pixel icons for the menu and the introduction. See ../pixels.js for the letters.
 import { paintPixels } from '../pixels.js';
+import { WM_ICONS } from './wm-icons.js';
 
 const ICONS = {
   history: [ // a floppy disk
@@ -33,6 +34,22 @@ const ICONS = {
     '..kkwwwwwwwkk...',
     '..oookwwwkooo...',
     '.ooooo...ooooo..',
+  ],
+  unsure: [ // which penguin?
+    '.....kkkkk....bbbb..',
+    '....kkkkkkk..bb..bb.',
+    '....kwwkwwk......bb.',
+    '....kwkkkwk.....bb..',
+    '....kkoookk....bb...',
+    '....kwooowk....bb...',
+    '...kkwwwwwkk........',
+    '..kkwwwwwwwkk..bb...',
+    '..kkwwwwwwwkk..bb...',
+    '.kkkwwwwwwwkkk......',
+    '.kkkwwwwwwwkkk......',
+    '..kkwwwwwwwkk.......',
+    '..oookwwwkooo.......',
+    '.ooooo...ooooo......',
   ],
   content: [ // a card
     'kkkkkkkkkkkkkkkk',
@@ -214,8 +231,10 @@ const ICONS = {
 };
 
 /** A canvas with one icon, sharp at any size because CSS keeps the pixels square. */
-export function icon(name, scale = 2) {
-  const rows = ICONS[name];
+export const icon = (name, scale) => picture(ICONS[name], scale);
+export const wmIcon = (name, scale) => picture(WM_ICONS[name] ?? WM_ICONS.custom, scale);
+
+function picture(rows, scale = 2) {
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(...rows.map((r) => r.length));
   canvas.height = rows.length;

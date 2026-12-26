@@ -150,7 +150,8 @@ test('the window manager has its own line, and only when there is one', () => {
   const who = { user: 'tux', shells: ['zsh'], period: 'recent' };
   for (const page of ['overview', 'neofetch', 'clock']) {
     assert.match(drawn(scene({ page, who: { ...who, wm: 'Hyprland' } })), /Shell: \nzsh\nWM: \nHyprland\n/, page);
-    for (const wm of [undefined, '', '   ']) assert.doesNotMatch(drawn(scene({ page, who: { ...who, wm } })), /WM/, page);
+    for (const wm of ['KDE', 'xfce']) assert.match(drawn(scene({ page, who: { ...who, wm } })), new RegExp(`Shell: \nzsh\nDE: \n${wm}\n`), `${page}: desktops have their own line`);
+    for (const wm of [undefined, '', '   ']) assert.doesNotMatch(drawn(scene({ page, who: { ...who, wm } })), /WM|DE:/, page);
   }
   const odd = drawn(scene({ who: { ...who, wm: '<b>x</b>\u202e\n漢字 my own very long window manager' } }));
   assert.match(odd, /WM: \n<b>x<\/b>  ?my own very?.*\n/, 'odd characters go, and it stays short');

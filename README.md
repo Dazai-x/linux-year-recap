@@ -26,8 +26,8 @@ The statistics page at `/stats/` shows what everyone's terminals look like toget
 ## What it does
 
 - **Pages:** overview, clock, skills, trophies, neofetch, boot log, and versus a friend
-- **Looks:** 35 system logos that merge, eight windows, four shapes, seven colour schemes, optional cracks, and a pentester edition that unlocks when the right tools show up
-- **Window manager:** guessed from commands such as `hyprctl` or `swaymsg`, picked from a list, or typed by hand. It stays on the card and is not part of the shared statistics
+- **Looks:** 36 system logos that merge, eight windows, four shapes, seven colour schemes, optional cracks, and a pentester edition that unlocks when the right tools show up
+- **Desktop or window manager:** guessed from commands such as `hyprctl` or `plasmashell`, picked from a list with pictures, or typed by hand. It stays on the card and is not part of the shared statistics
 - **Exports:** PNG as a card, X post, story or wallpaper, and a GIF that types the command, for one page or a tour of all of them
 - **Friends:** a link that holds your numbers after the `#`, which browsers never send to a server, and a README badge as a plain SVG file
 - **State of the Terminal:** a public page with everyone's distros, shells, commands and the editor war
@@ -68,7 +68,7 @@ Every card shows the address of the site it was made on. To print another one, s
 | `src/core/secrets.js` | Finds passwords and tokens, masks them, and writes the commands that remove them |
 | `src/core/stats.js`, `time.js`, `typos.js`, `awards.js` | The numbers |
 | `src/core/persona.js`, `roasts.js` | Titles and roasts |
-| `src/core/wm.js` | Window managers, and the guess |
+| `src/core/wm.js`, `src/ui/wm-icons.js` | Desktops and window managers, the guess, and their pictures |
 | `src/core/merge.js` | Merges logos: split, slices, glitch, fill |
 | `src/core/share.js` | What may be shared: the lists, the rounding and the checks, for the page and the server |
 | `src/stats.js`, `stats/index.html` | The statistics page |

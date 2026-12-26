@@ -7,6 +7,8 @@ import { roasts } from '../src/core/roasts.js';
 import { KNOWN } from '../src/core/known.js';
 import { computeStats, defaultYear, guessDistro, isShowable, listYears } from '../src/core/stats.js';
 import { cleanWm, guessWm, WMS } from '../src/core/wm.js';
+import { PALETTE } from '../src/pixels.js';
+import { WM_ICONS } from '../src/ui/wm-icons.js';
 
 const at = (y, m = 5, d = 1) => new Date(y, m, d, 12).getTime() / 1000;
 const make = (counts, t = null) => Object.entries(counts).flatMap(([n, c]) => Array.from({ length: c }, () => ({ n, t, s: false })));
@@ -127,6 +129,8 @@ test('every roast fits the card and has no gaps in it', () => {
 test('the distro guess follows the package manager', () => {
   assert.equal(guessDistro(computeStats(make({ pacman: 10, apt: 4 }))), 'arch');
   assert.equal(guessDistro(computeStats(make({ ls: 10 }))), null);
+  // Dozens of distros use apt, so it must not turn into Ubuntu.
+  assert.equal(guessDistro(computeStats(make({ apt: 90, 'apt-get': 40, nala: 5 }))), null);
 });
 
 test('the demo goes through the real parser', () => {
@@ -146,7 +150,7 @@ test('the window manager is guessed from its own commands, then from the system'
   assert.equal(guess({ git: 90, hyprctl: 3 }), 'Hyprland');
   assert.equal(guess({ swaymsg: 9, 'i3-msg': 2 }), 'Sway', 'the one used most');
   assert.equal(guess({ git: 90, gsettings: 5 }), null, 'no guess is better than a wrong one');
-  assert.equal(guess({ git: 90 }, ['arch', 'xubuntu']), 'Xfwm4');
+  assert.equal(guess({ git: 90 }, ['arch', 'xubuntu']), 'Xfce');
   assert.equal(guess({ bspc: 4 }, ['omarchy']), 'bspwm', 'what was typed beats what is usual');
   assert.equal(guess({ git: 9, hyprctl: 3 }, ['arch'], ['hyprctl']), null, 'a hidden command gives nothing away');
   const names = Object.values(WMS).flat();
@@ -160,5 +164,14 @@ test('every guess is in the list', () => {
   for (const id of ['omarchy', 'xubuntu', 'elementary']) assert.ok(known.has(guessWm(all, [id])), id);
   for (const word of ['hyprctl', 'swaymsg', 'niri', 'i3-msg', 'bspc', 'dwm', 'awesome-client', 'qtile', 'xmonad', 'herbstclient', 'riverctl', 'leftwm', 'plasmashell', 'gnome-shell', 'xfwm4', 'cinnamon', 'marco', 'openbox', 'fluxbox', 'icewm', 'labwc', 'wayfire', 'glazewm', 'komorebic', 'aerospace', 'yabai']) {
     assert.ok(known.has(guessWm({ count: (list) => Number(list.includes(word)) })), word);
+  }
+});
+
+test('every window manager has its own picture', () => {
+  assert.deepEqual(Object.keys(WM_ICONS).sort(), ['auto', 'custom', '', ...Object.values(WMS).flat()].sort());
+  assert.equal(new Set(Object.values(WM_ICONS).map((rows) => rows.join())).size, Object.keys(WM_ICONS).length);
+  for (const [name, rows] of Object.entries(WM_ICONS)) {
+    assert.ok(rows.length <= 17 && rows.every((r) => r.length === rows[0].length && r.length <= 17), `${name} is uneven or too big`);
+    assert.ok([...rows.join('')].every((c) => c === '.' || PALETTE[c]), `${name} uses an unknown colour`);
   }
 });
