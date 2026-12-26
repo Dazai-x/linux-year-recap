@@ -74,6 +74,7 @@ test('only the statistics page may connect, and only to this site', () => {
 test('nothing is loaded from another site', () => {
   assert.doesNotMatch(read('src/style.css'), /url\(["']?(https?:)?\/\//);
   assert.doesNotMatch(read('src/stats.css'), /url\(/);
+  for (const f of ['index.html', 'stats/index.html']) assert.match(read(f), /<a href="https:\/\/github\.com\/Dazai-x\/linux-year-recap" target="_blank" rel="noopener">/, `${f} lets people check`);
   for (const f of ['index.html', 'stats/index.html']) assert.doesNotMatch(read(f), /(src|srcset)="(https?:)?\/\/|<link[^>]+href="(https?:)?\/\//, f);
   assert.deepEqual(Object.keys(JSON.parse(read('package.json')).dependencies ?? {}), []);
 });
