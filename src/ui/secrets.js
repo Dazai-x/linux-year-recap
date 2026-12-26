@@ -1,12 +1,16 @@
-// The warning about passwords and tokens in a loaded history.
+// The warning about passwords and tokens in a loaded history. One line until
+// you open it.
 import { SHELLS } from '../card/scene.js';
 import { removalSteps } from '../core/secrets.js';
 import { $, copyText, fmt, make } from './dom.js';
+import { icon } from './icons.js';
 
-function place(lines) {
-  const [from, to] = lines[0];
-  const first = from === to ? `line ${fmt(from)}` : `lines ${fmt(from)} to ${fmt(to)}`;
-  return lines.length > 1 ? `${first} and ${fmt(lines.length - 1)} more place${lines.length > 2 ? 's' : ''}` : first;
+const place = ([[from, to], ...more]) => `${from === to ? 'line' : 'lines'} ${fmt(from)}${from === to ? '' : `-${fmt(to)}`}${more.length ? ` +${fmt(more.length)}` : ''}`;
+
+function commandBox(code) {
+  const copy = make('button', { type: 'button', textContent: 'Copy' });
+  copy.addEventListener('click', () => copyText(copy, code));
+  return make('div', { className: 'run' }, make('code', { textContent: code }), copy);
 }
 
 /** @param sources loaded histories, each with the `secrets` from parseHistory() */
@@ -14,28 +18,25 @@ export function drawSecrets(sources) {
   const hits = sources.filter((s) => s.secrets.length);
   const box = $('secrets');
   box.hidden = !hits.length;
+  box.open = false;
   if (!hits.length) { box.replaceChildren(); return; }
   const count = hits.reduce((n, s) => n + s.secrets.length, 0);
-  const sure = hits.reduce((n, s) => n + s.secrets.filter((f) => f.sure).length, 0);
   box.replaceChildren(
-    make('h3', { textContent: `${fmt(count)} ${sure ? 'likely' : 'possible'} secret${count === 1 ? '' : 's'} in your history` }),
-    make('p', { className: 'hint', textContent: 'None of this is on your card, and the values are already gone from this page. They are still in the file on your computer, where any program you run can read them.' }),
-    ...hits.flatMap((source) => {
-      const list = make('ul', { className: 'found' }, ...source.secrets.slice(0, 12).map((f) => make('li', {},
-        make('b', { textContent: f.kind }),
-        make('code', { textContent: f.masked }),
-        make('span', { textContent: `${SHELLS[source.shell]}, ${place(f.lines)}${f.command ? `, in ${f.command}` : ''}` }))));
-      if (source.secrets.length > 12) list.append(make('li', { textContent: `And ${fmt(source.secrets.length - 12)} more. The command below removes them all.` }));
-      const steps = removalSteps(source.shell, source.secrets.flatMap((f) => f.lines), source.exact).map(({ text, code }) => {
-        const step = make('li', {}, make('p', { textContent: text }));
-        if (code) {
-          const copy = make('button', { type: 'button', textContent: 'Copy' });
-          copy.addEventListener('click', () => copyText(copy, code));
-          step.append(make('pre', { textContent: code }), copy);
-        }
-        return step;
-      });
-      return [list, make('details', {}, make('summary', { textContent: `How to remove them from ${SHELLS[source.shell]}` }), make('ol', {}, ...steps))];
-    }),
+    make('summary', {}, icon('warning'), make('span', { textContent: `${fmt(count)} likely secret${count === 1 ? '' : 's'} found` })),
+    make('div', { className: 'inside' },
+      make('p', { className: 'hint', textContent: 'They are not on your card. They are still in the file on your computer.' }),
+      ...hits.flatMap((source) => {
+        const list = make('ul', { className: 'found' }, ...source.secrets.slice(0, 5).map((f) => make('li', { title: f.masked }, make('b', { textContent: f.kind }), make('span', { textContent: place(f.lines) }))));
+        if (source.secrets.length > 5) list.append(make('li', {}, make('span', { textContent: `and ${fmt(source.secrets.length - 5)} more` })));
+        const [first, ...steps] = removalSteps(source.shell, source.secrets.flatMap((f) => f.lines), source.exact);
+        const act = steps.find((s) => s.code) ?? steps[0];
+        const rest = steps.filter((s) => s !== act);
+        return [
+          list,
+          make('p', { textContent: `Change these at the service they belong to first. Then remove them from your ${SHELLS[source.shell]} history:` }),
+          act.code ? commandBox(act.code) : make('p', { className: 'hint', textContent: act.text }),
+          make('details', {}, make('summary', { textContent: 'More steps' }), ...[first, ...(act.code ? [{ text: act.text }] : []), ...rest].flatMap(({ text, code }) => [make('p', { className: 'hint', textContent: text }), ...(code ? [commandBox(code)] : [])])),
+        ];
+      })),
   );
 }

@@ -62,6 +62,7 @@ function promptFor(user, logo, shells, root) {
  * @param {{user: string, shells: string[], wsl?: boolean, period: number|'recent'|'all'}} o.who
  *   period: a year, 'recent' when the history has no timestamps, or 'all' years.
  * @param o.duel      {mine, friend, mySystems, friendSystems}, for the versus page
+ * @param {string} o.link    the site's address, printed small in the corner
  * @param o.tools     from toolkit(). When given, this is the pentester edition
  * @param {string} o.colors  a key of COLORS
  * @param {string} o.frame   a key of FRAMES
@@ -71,7 +72,7 @@ function promptFor(user, logo, shells, root) {
  * @param {boolean} o.effects scanlines and glow
  * @param {number[]} [o.size] a custom size in place of the shape's own, for thumbnails
  */
-export function buildScene({ page = 'overview', stats, awards, merged, logos, title, roast, who, duel, tools = null, colors = 'distro', frame = 'crt', shape = '4:3', fisheye = true, wear = 'none', effects = FRAMES[frame].effects, font = FRAMES[frame].font, size: design }) {
+export function buildScene({ page = 'overview', stats, awards, merged, logos, title, roast, who, duel, link = '', tools = null, colors = 'distro', frame = 'crt', shape = '4:3', fisheye = true, wear = 'none', effects = FRAMES[frame].effects, font = FRAMES[frame].font, size: design }) {
   const geo = geometry(frame, shape, design);
   const F = FONTS[font];
   const pal = makePalette(colors, logos, { pentest: Boolean(tools) });
@@ -100,10 +101,14 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
   const beside = narrow || shape === '16:9';
   const total = (rows) => rows.reduce((n, r) => n + r.h, 0);
   const width = x1 - x0;
-  const roastLines = (rh) => (roast ? wrap(roast, Math.floor(width / (rh * F.size * F.adv * 1.06)) - 2) : ['']);
+  const roastLines = (rh) => { // leaves room for the cursor, which may stand in the margin
+    const em = rh * F.size * F.adv;
+    return roast ? wrap(roast, Math.floor((width - Math.max(0, em * 1.25 - geo.pad[0] / 2)) / (em * 1.06)) - 2) : [''];
+  };
   const PROMPT = 1.35;
   const body = total(head) + (beside ? 0 : 0.3) + total(list);
-  const need = (rh) => rh * (PROMPT + body + 0.3 + roastLines(rh).length * 1.12);
+  const LINK = link ? 0.62 : 0;
+  const need = (rh) => rh * (PROMPT + body + 0.3 + roastLines(rh).length * 1.12 + LINK);
   let rh = 62;
   while (rh > 6 && need(rh) > y1 - y0) rh -= 0.25;
   const size = rh * F.size;
@@ -282,7 +287,7 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
   // --- Roast, then the cursor ---
   const rs = 1.06;
   const words = roastLines(rh);
-  let y = y1 - words.length * 1.12 * rh;
+  let y = y1 - (words.length * 1.12 + LINK) * rh;
   const gap = (y - rh * 0.06 - sy) / sh; // the empty strip above the roast, where a worn tube may tear
   let cx;
   if (roast) {
@@ -298,7 +303,13 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
     cx = text(prompt, x0, y, pal.dim, { scale: ps, stretch: ps });
     y += rh * 1.12;
   }
-  ops.push({ kind: 'rect', caret: true, x: Math.min(cx + adv * 0.3, x1 + geo.pad[0] / 2 - adv), y: y - rh * 1.02, w: adv * 0.95, h: rh * 0.94, color: pal.text, at: clock });
+  ops.push({ kind: 'rect', caret: true, x: Math.min(cx + adv * 0.3, x1 + geo.pad[0] / 2 - adv), y: y - rh * 1.02, w: adv * 0.95, h: rh * 0.94, color: pal.bright, at: clock });
+
+  if (link) { // light and slanted, like a signature
+    const small = Math.min(rh * 0.52, (width * 0.6) / (link.length * 0.6));
+    ops.push({ kind: 'text', light: true, str: link, x: x1 - link.length * small * 0.6, y: y1 - rh * 0.04, size: small, adv: small * 0.6, stretch: 1, color: pal.text, at: clock });
+    lines.push('', link);
+  }
 
   return { geo, ops, pal, page, pentest: Boolean(tools), font: F, frame, fisheye, wear: FRAMES[frame].crt ? wear : 'none', effects, brand: tools ? 'Pentester Edition' : brandFor(logos), sticker: period.sticker, gap, typing: [typing[0], typing[2]], duration: clock + 100, text: lines.join('\n') };
 }

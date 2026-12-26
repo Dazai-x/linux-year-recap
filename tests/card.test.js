@@ -5,6 +5,7 @@ import { PAGES } from '../src/card/pages.js';
 import { accentOf, COLORS, contrast, inkFor, makePalette } from '../src/card/palette.js';
 import { judge, toolkit } from '../src/core/awards.js';
 import { summarize } from '../src/core/friend.js';
+import { caretAt } from '../src/card/gif.js';
 import { FRAMES, geometry, SHAPES } from '../src/card/frames.js';
 import { brandFor, buildScene, cleanUser, FONTS, systemNames } from '../src/card/scene.js';
 import { mergeLogos } from '../src/core/merge.js';
@@ -39,7 +40,7 @@ test('everything stays inside the screen, on every page, in every window, shape 
     for (const [ids, text] of [[['windows_11', 'endeavouros', 'cachyos'], long], [['manjaro'], 'ls\ngit x']]) {
       const stats = computeStats(parseHistory(text, { now: 1798000000 }).commands);
       const mine = summarize({ stats, user: who.user, period: 'all', title: 'W'.repeat(28), systems: ids });
-      const s = scene({ page, text, ids, frame, shape, font, who, title: 'W'.repeat(28), tools: toolkit(stats), duel: page === 'versus' ? { mine, friend: { ...mine, total: 1e8, user: 'b'.repeat(20) }, mySystems: systemNames(ids.map(by), true), friendSystems: 'Pop!_OS + EndeavourOS + openSUSE' } : undefined });
+      const s = scene({ page, text, ids, frame, shape, font, who, link: 'a-rather-long-name.example.com', title: 'W'.repeat(28), tools: toolkit(stats), duel: page === 'versus' ? { mine, friend: { ...mine, total: 1e8, user: 'b'.repeat(20) }, mySystems: systemNames(ids.map(by), true), friendSystems: 'Pop!_OS + EndeavourOS + openSUSE' } : undefined });
       const [x, y, w, h] = geometry(frame, shape).screen;
       for (const op of s.ops) for (const [l, t, r, b] of boxes(op)) {
         checked++;
@@ -79,6 +80,14 @@ test('the default card is 4:3 and its text is big enough to read on a phone', ()
   assert.deepEqual([s.geo.w, s.geo.h, s.wear, s.fisheye], [1600, 1200, 'none', true]);
   const body = s.ops.find((o) => o.str === 'Shell: ');
   assert.ok(body.size * (370 / s.geo.w) > 12, `${body.size}px at 1600 wide`);
+});
+
+test('the address stands small, light and slanted at the end', () => {
+  const s = scene({ link: 'recap.example' });
+  const op = s.ops.find((o) => o.str === 'recap.example');
+  assert.ok(op.light && op.size < s.ops.find((o) => o.str === 'Shell: ').size * 0.6);
+  assert.ok(s.text.endsWith('recap.example'));
+  assert.ok(!scene().ops.some((o) => o.light));
 });
 
 test('Windows systems change the prompt, the labels and the name plate', () => {
@@ -148,10 +157,26 @@ test('text can be read in every colour scheme', () => {
 
 test('every accent can be printed on the manual', () => {
   assert.equal(Math.round(contrast('#ffffff', '#000000')), 21);
-  for (const logo of logos) for (const mode of Object.keys(COLORS)) assert.ok(contrast(inkFor(makePalette(mode, [logo]).accent, '#dedfda'), '#dedfda') >= 4.5, logo.id);
+  for (const logo of logos) for (const mode of Object.keys(COLORS)) assert.ok(contrast(inkFor(makePalette(mode, [logo]).accent, '#f6eeda'), '#f6eeda') >= 4.5, logo.id);
 });
 
 test('merged logos of the same colour can be told apart', () => {
   const p = makePalette('distro', [by('fedora'), by('kali')]);
   assert.notEqual(p.ink(0, 0), p.ink(1, 0));
+});
+
+test('the cursor blinks once before typing, and stays on while typing', () => {
+  const seen = Array.from({ length: 200 }, (_, i) => caretAt(i * 10, 1500));
+  assert.deepEqual(seen.map((on, i) => (on ? -1 : i * 10)).filter((t) => t >= 0), Array.from({ length: 32 }, (_, i) => 860 + i * 10));
+});
+
+test('the cursor always has room of its own after the roast', () => {
+  for (const shape of ['4:3', '16:9', '1:1', '4:5']) {
+    for (let n = 1; n < 90; n++) {
+      const s = scene({ shape, roast: `${'ab '.repeat(n)}end.` });
+      const caret = s.ops.find((o) => o.kind === 'rect' && o.caret);
+      const last = s.ops.filter((o) => o.kind === 'text' && o.str?.endsWith('end.')).at(-1);
+      assert.ok(caret.x >= last.x + last.str.length * last.adv, `${shape}, ${n} words`);
+    }
+  }
 });

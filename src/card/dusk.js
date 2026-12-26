@@ -1,14 +1,17 @@
-// The room the monitor stands in: a dark wall and a desk, lit by nothing but
-// the screen. It is drawn like an old print, with a handful of flat tones and an
-// ordered dither between them, so there is not one gradient in it.
+// The room the monitor stands in: a dark wall and a wooden desk, lit by the
+// screen. It is pixel art with a small, fixed palette. Light falls off through
+// an ordered dither, so there is not one gradient in it.
 //
 // The page shows it live, and exported cards stand in the same room.
-import { animate, furnish } from './things.js';
+import { PALETTE } from '../pixels.js';
+import { animate, furnish, HUES } from './things.js';
 
 export const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const NIGHT = [11, 12, 15];
 const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21].map((v) => (v + 0.5) / 64);
-const TONES = [0, 0.13, 0.3, 0.56]; // how much of the light each flat tone holds
+const WALL = [0, 0.13, 0.3, 0.56]; // how much of the light each flat tone of the wall holds
+const DESK = [0.1, 0.24, 0.42, 0.72]; // and of the desk
+const SHADES = [0.14, 0.4, 0.68, 0.96]; // how bright a thing's own colour gets
 
 /**
  * Works out how much light falls on every pixel. Only the layout matters here,
@@ -52,19 +55,28 @@ export function lightRoom(w, h, card, space) {
  *   is, 0 to 1. t: seconds, for everything that moves. date: what the clock shows.
  */
 export function drawRoom(image, room, color, { glow = 1, t = 0, date = new Date() } = {}) {
-  const { light, solid, w, h, card } = room;
+  const { light, solid, hue, desk, w, h, card } = room;
   // Whole pixels at a time: a colour is one 32-bit number, in the order the machine stores it.
   const out = new Uint32Array(image.data.buffer);
-  const tones = TONES.map((k) => new Uint32Array(new Uint8Array([...NIGHT.map((v, i) => Math.round(v + (color[i] - v) * k)), 255]).buffer)[0]);
-  const set = (x, y, tone) => {
+  const whole = (c) => new Uint32Array(new Uint8Array([...c.map((v) => Math.max(0, Math.min(255, Math.round(v)))), 255]).buffer)[0];
+  const blend = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+  const wall = WALL.map((k) => whole(blend(NIGHT, color, k)));
+  const wood = blend(rgb(PALETTE.W), color, 0.1);
+  const top = DESK.map((k) => whole(blend(NIGHT, wood, k)));
+  // Things keep their own colour, with a little of the screen's light on them.
+  const things = HUES.map((c) => { const own = blend(rgb(PALETTE[c]), color, 0.14); return SHADES.map((k) => whole(blend(NIGHT, own, k))); });
+  const byName = Object.fromEntries(HUES.map((c, i) => [c, things[i]]));
+  const set = (x, y, c, shade = 3) => {
     if (x < 0 || y < 0 || x >= w || y >= h) return;
-    out[Math.floor(y) * w + Math.floor(x)] = tones[tone];
+    out[Math.floor(y) * w + Math.floor(x)] = byName[c][shade];
   };
   for (let y = 0, i = 0; y < h; y++) {
     const row = (y & 7) << 3;
+    const flat = y < desk ? wall : top;
     for (let x = 0; x < w; x++, i++) {
-      const tone = (light[i] * glow * 3 + (solid[i] ? 0.5 : BAYER[row | (x & 7)])) | 0;
-      out[i] = tones[tone > 3 ? 3 : tone];
+      const own = solid[i];
+      const tone = Math.min(3, (light[i] * glow * 3 + (own ? 0.5 : BAYER[row | (x & 7)])) | 0);
+      out[i] = own ? things[hue[i]][tone] : flat[tone];
     }
   }
   if (glow < 0.15) return;
@@ -73,7 +85,7 @@ export function drawRoom(image, room, color, { glow = 1, t = 0, date = new Date(
     const span = h * 0.9;
     const y = span - ((t * (0.9 + (n % 5) * 0.28) + n * 61) % span);
     const x = card.x - 14 + ((n * 97.3) % (card.w + 28)) + Math.sin(t * 0.13 + n * 2) * 7;
-    if (light[Math.floor(y) * w + Math.floor(x)] > 0.12) set(x, y, 3);
+    if (light[Math.floor(y) * w + Math.floor(x)] > 0.12) set(x, y, 'w', 2);
   }
   animate(room, set, t, date);
 }

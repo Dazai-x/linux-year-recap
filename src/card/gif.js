@@ -203,6 +203,9 @@ export class GifEncoder {
   }
 }
 
+export const BLINK = 560; // milliseconds the cursor stays on, and then off
+export const caretAt = (t, typeAt) => t >= typeAt || t < typeAt - 640 || t >= typeAt - 320; // one blink before typing
+
 /**
  * The film: which moment of a scene each frame shows, and for how long. The
  * prompt waits, the command is typed, the card prints, then the cursor blinks.
@@ -217,6 +220,6 @@ export function filmstrip({ typing: [typeAt, printAt], duration }, blinks = 9) {
     { t: typeAt - 1, delay: 320, caret: true },
   ];
   for (let t = typeAt; t < duration; t += t < printAt ? 46 : 74) frames.push({ t, delay: 80, caret: true });
-  for (let i = 0; i < blinks; i++) frames.push({ t: Infinity, delay: 560, caret: i % 2 === 0 });
+  for (let i = 0; i < blinks; i++) frames.push({ t: Infinity, delay: BLINK, caret: i % 2 === 0 });
   return frames;
 }

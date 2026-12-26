@@ -3,6 +3,7 @@ import { FRAMES, SHAPES } from './card/frames.js';
 import { PAGES } from './card/pages.js';
 import { accentOf, COLORS, inkFor, makePalette } from './card/palette.js';
 import { CardRenderer, drawIcon, LIVE } from './card/render.js';
+import { BLINK, caretAt } from './card/gif.js';
 import { buildScene, cleanUser, FONTS, SHELLS, systemNames } from './card/scene.js';
 import { judge, toolkit } from './core/awards.js';
 import { demoHistory } from './core/demo.js';
@@ -12,11 +13,15 @@ import { cleanTitle, earnedTitles, TITLES } from './core/persona.js';
 import { roasts } from './core/roasts.js';
 import { computeStats, defaultYear, guessDistro, listYears } from './core/stats.js';
 import { Room } from './room.js';
+import { SITE, SITE_URL } from './site.js';
 import { drawDiagram } from './ui/diagram.js';
 import { $, check, choices, fmt, make, options, radio, still } from './ui/dom.js';
 import { initExport } from './ui/export.js';
 import { initFriends } from './ui/friends.js';
+import { icon } from './ui/icons.js';
+import { initIntro } from './ui/intro.js';
 import { drawSecrets } from './ui/secrets.js';
+import { Spider } from './ui/spider.js';
 
 const LOGOS = new Map(data.logos.map((l) => [l.id, l]));
 const MAX_FILE = 64 * 1024 * 1024;
@@ -57,7 +62,7 @@ const state = {
 const touched = new Set(); // choices the user made, so a new file doesn't undo them
 
 const renderer = new CardRenderer($('card'));
-const PAPER = '#dedfda';
+const PAPER = '#f6eeda';
 /** Where the monitor stands on the page, without the clear margin around it. */
 const room = new Room($('room'), still, () => {
   const box = $('card').getBoundingClientRect();
@@ -103,7 +108,7 @@ function sceneFor(more = {}) {
     page, stats, awards: now.awards, logos, merged: merge(), title: now.title,
     roast: state.roastOn ? lines[state.roast % lines.length] : null,
     who: { user: state.user, shells: state.shells, wsl: state.wsl, period: now.period },
-    tools: state.edition ? now.tools : null,
+    tools: state.edition ? now.tools : null, link: SITE,
     colors: state.colors, frame: state.frame, shape: state.shape, fisheye: state.glass === 'fisheye', wear: state.condition,
     font: state.font ?? undefined, effects: state.effects ?? undefined,
     ...both, ...more,
@@ -123,11 +128,33 @@ function versusOptions() {
 /** A little larger than needed on ordinary screens. The text is crisper for it. */
 const cardWidth = () => Math.min(1800, Math.round($('card').clientWidth * Math.max(1.5, Math.min(devicePixelRatio || 1, 2.5))));
 
+/** The finished card with its cursor on and off. */
+const blink = { on: document.createElement('canvas'), off: document.createElement('canvas'), lit: true };
+function keep(to) {
+  const from = $('card');
+  to.width = from.width;
+  to.height = from.height;
+  to.getContext('2d').drawImage(from, 0, 0);
+}
+setInterval(() => {
+  if (still.matches || started !== null || glitching || document.hidden || !blink.on.width || blink.on.width !== $('card').width) return;
+  blink.lit = !blink.lit;
+  const g = $('card').getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, $('card').width, $('card').height);
+  g.drawImage(blink.lit ? blink.on : blink.off, 0, 0);
+}, BLINK);
+
 function paint() {
   const width = cardWidth();
   if (!width || !scene) return;
   if (started === null) {
+    // Both halves of the blink are kept, so the cursor costs nothing.
+    renderer.draw(scene, { width, caret: false });
+    keep(blink.off);
     renderer.draw(scene, { width });
+    keep(blink.on);
+    blink.lit = true;
     return;
   }
   const t = performance.now() - started;
@@ -136,9 +163,9 @@ function paint() {
   const over = t >= scene.duration;
   // The room is lit by what is on the screen.
   room.setGlow(over ? 1 : t < 380 ? 0.04 : 0.34 + 0.66 * Math.max(0, (t - scene.typing[1]) / (scene.duration - scene.typing[1])));
-  renderer.draw(scene, { t: over ? Infinity : t, width, crt: LIVE, flicker });
-  if (over) started = null;
-  else requestAnimationFrame(paint);
+  if (over) { started = null; paint(); return; }
+  renderer.draw(scene, { t, width, crt: LIVE, flicker, caret: caretAt(t, scene.typing[0]) });
+  requestAnimationFrame(paint);
 }
 
 /** @param {number} skip milliseconds to jump over, such as the tube warming up */
@@ -148,15 +175,17 @@ function powerOn(skip = 0) {
   if (!running || started === null) paint();
 }
 
+let glitching = false;
 /** Now and then a cracked tube loses its picture for a moment. */
 function misbehave() {
   setTimeout(misbehave, 6000 + Math.random() * 7000);
   if (still.matches || document.hidden || started !== null || scene?.wear !== 'cracked' || $('dialog').open) return;
   const from = performance.now();
+  glitching = true;
   const step = () => {
     const t = (performance.now() - from) / 420;
-    if (started !== null) return;
-    if (t >= 1) { paint(); return; }
+    if (started !== null) { glitching = false; return; }
+    if (t >= 1) { glitching = false; paint(); return; }
     renderer.draw(scene, { width: cardWidth(), jitter: Math.max(0.01, t) });
     requestAnimationFrame(step);
   };
@@ -222,6 +251,13 @@ function drawThumbs() {
       return [radio('page', page), ...small.geo.screen.map((v) => Math.round(v * k))]; // only what is on the screen
     }),
   ];
+  if (!state.friend) { // nothing to preview yet, so a picture of two people
+    const to = radio('page', 'versus').parentElement.querySelector('canvas');
+    const people = icon('friends');
+    to.width = 28;
+    to.height = 21;
+    to.getContext('2d').drawImage(people, 6, 6);
+  }
   const next = () => {
     const job = jobs.shift();
     if (!job) return;
@@ -508,6 +544,7 @@ function startOver() {
 $('file').addEventListener('change', async (e) => {
   const files = [...e.target.files];
   e.target.value = ''; // don't hold on to the file
+  if (files.length) $('intro').close();
   await loadFiles(files);
 });
 
@@ -538,6 +575,7 @@ addEventListener('drop', (e) => {
   e.preventDefault();
   dragDepth = 0;
   $('dropOver').hidden = true;
+  $('intro').close();
   loadFiles([...e.dataTransfer.files]);
 });
 
@@ -625,6 +663,14 @@ choices('condition', [['none', 'Normal'], ['aged', 'Old'], ['cracked', 'Cracked'
 choices('glass', [['fisheye', 'Fish-eye'], ['flat', 'Flat']], (v) => choose('glass', v));
 choices('colors', Object.entries(COLORS), (v) => choose('colors', v), () => [document.createElement('i')]);
 choices('font', Object.entries(FONTS).map(([id, f]) => [id, f.family]), (v) => choose('font', v));
+const spider = new Spider($('spider'), still, () => {
+  const stage = $('spider').getBoundingClientRect();
+  const box = $('card').getBoundingClientRect();
+  const [x, y, w, h] = scene?.geo.outer ?? [0, 0, 1, 1];
+  const k = box.width / (scene?.geo.w ?? 1);
+  return { x: box.x - stage.x + x * k, y: box.y - stage.y + y * k, w: w * k, h: h * k, floor: $('replay').getBoundingClientRect().top - stage.y - 8 };
+});
+$('spiderOn').addEventListener('change', (e) => spider.setOn(e.target.checked));
 $('lamp').addEventListener('change', (e) => room.setLight(e.target.checked));
 for (const id of ['style', 'page', 'frame', 'shape', 'glass', 'condition', 'colors']) check(id, state[id]);
 
@@ -638,12 +684,28 @@ for (const [value, label] of Object.entries(SHELLS)) {
   $('shells').append(make('label', {}, input, make('span', { textContent: label })));
 }
 
-// Help for the visitor's own system first. Read from the browser, sent nowhere.
-const showHelp = (os) => document.querySelectorAll('.help').forEach((el) => { el.hidden = !el.dataset.os.split(' ').includes(os); });
-choices('platform', [['linux', 'Linux'], ['wsl', 'WSL'], ['windows', 'Windows'], ['mac', 'macOS']], showHelp);
-const platform = /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS/.test(navigator.userAgent) ? 'mac' : 'linux';
-check('platform', platform);
-showHelp(platform);
+// Each window in the menu gets its icon, and a button that rolls it up.
+for (const a of $('tabs').children) {
+  const id = a.hash.slice(1);
+  a.ariaLabel = a.textContent;
+  a.replaceChildren(make('span', { textContent: a.textContent }), icon(id));
+  const section = $(id);
+  const title = section.querySelector('h2');
+  const fold = make('button', { type: 'button', className: 'fold', ariaExpanded: 'true', ariaLabel: `Roll up ${title.textContent}` });
+  fold.addEventListener('click', () => {
+    fold.ariaExpanded = String(!section.classList.toggle('folded'));
+    followScroll();
+  });
+  title.replaceChildren(icon(id), make('span', { textContent: title.textContent }));
+  title.after(fold);
+}
+
+const intro = initIntro({
+  // Read from the browser, sent nowhere.
+  platform: /Windows/.test(navigator.userAgent) ? 'windows' : /Mac OS/.test(navigator.userAgent) ? 'mac' : 'linux',
+  choose: () => $('file').click(),
+});
+$('where').addEventListener('click', () => intro.open(0));
 
 // The tabs jump between groups and follow the scrolling.
 const tabs = [...$('tabs').children];
@@ -668,8 +730,7 @@ $('scroll').addEventListener('scroll', followScroll, { passive: true });
 
 function postText() {
   const best = stats.ofTheYear ? ` My top command was ${stats.ofTheYear.name}.` : '';
-  const site = /^https:$/.test(location.protocol) && !/^(localhost|127\.)/.test(location.hostname) ? `\n${location.origin}` : '';
-  return `${now.title}: ${fmt(stats.total)} commands in ${state.year ?? 'my shell history'}.${best}\n\n#LinuxYearRecap${site}`;
+  return `${now.title}: ${fmt(stats.total)} commands in ${state.year ?? 'my shell history'}.${best}\n\n#LinuxYearRecap${SITE_URL && `\n${SITE_URL}`}`;
 }
 
 const friends = initFriends({
@@ -688,7 +749,8 @@ initExport({
 function openLink() {
   if (!location.hash.startsWith('#vs')) return;
   const ok = friends.accept(location.hash);
-  if (ok) say(`${state.friend.user} sent you a card. ${state.demo ? 'You are seeing it next to sample data. Load your own history to compare for real.' : ''}`);
+  if (ok && state.demo) intro.open(0, `${state.friend.user} sent you a card! Load your own history to compare for real. Until then you are up against sample data.`);
+  else if (ok) say(`${state.friend.user} sent you a card.`);
   else say('That link holds no card we can read. Ask your friend to copy it again.', true);
 }
 addEventListener('hashchange', openLink);
@@ -709,10 +771,11 @@ async function goOffline() {
 }
 
 // The card is a canvas, so its fonts must be ready before the first frame.
-const fonts = ['400 20px VT323', '400 20px "JetBrains Mono"', '700 20px "JetBrains Mono"', '800 20px Archivo'];
+const fonts = ['400 20px VT323', 'italic 300 20px "JetBrains Mono"', '400 20px "JetBrains Mono"', '700 20px "JetBrains Mono"', '800 20px Archivo'];
 await Promise.race([Promise.allSettled(fonts.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 3000))]);
 startOver();
-openLink();
+if (location.hash.startsWith('#vs')) openLink();
+else intro.open();
 followScroll();
 setTimeout(misbehave, 9000);
 new ResizeObserver(() => { if (started === null) paint(); room.redraw(); }).observe($('card'));

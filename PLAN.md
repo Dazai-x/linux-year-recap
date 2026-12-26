@@ -44,7 +44,16 @@ Decisions that differ from the spec or add to it:
 - [x] X post, story and wallpaper sizes, and a GIF tour of every page
 - [x] Compare with a friend, README badge
 - [x] About 70 titles, your own title, and about 120 roasts ranked by what stands out
-- [x] New design: a pixel-art room lit by the monitor, with snow outside and a cat on top, and a printed manual for the options
+- [x] New design: a colourful pixel-art room lit by the monitor, with a cat on top, and a menu made of small retro windows
+
+Added after the second review:
+
+- [x] An introduction with a folder tree for Linux, WSL, Windows and macOS, what happens to the file, and comparing with friends
+- [x] The site's address on every card, small, light and slanted
+- [x] A black spider that walks, spins webs, runs from sudden moves and swings from the pointer
+- [x] Pixel-art mouse pointers and icons
+- [x] The secrets warning is one line until it is opened
+- [x] The cursor on the screen blinks, on the page and in the GIF
 
 Decisions worth knowing:
 

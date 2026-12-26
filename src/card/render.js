@@ -61,7 +61,7 @@ function drawOps(g, scene, t, caret) {
     g.fillStyle = op.color ?? '#fff';
     if (op.kind === 'text') {
       const vt = scene.font.family === 'VT323'; // has one weight, and browsers fake bold badly
-      g.font = `${op.bold && !vt ? 700 : 400} ${op.size}px "${scene.font.family}", monospace`;
+      g.font = op.light ? `italic 300 ${op.size}px "JetBrains Mono", monospace` : `${op.bold && !vt ? 700 : 400} ${op.size}px "${scene.font.family}", monospace`;
       const str = op.str.slice(0, Math.ceil(op.str.length * done));
       g.save();
       g.translate(op.x, op.y);

@@ -9,18 +9,17 @@ const DESKTOP = [480, 300, { x: 31, y: 56, w: 219, h: 163 }, { right: 302, front
 const PHONE = [130, 281, { x: 6, y: 5, w: 118, h: 88 }, { right: 130, front: 100 }];
 const WALLPAPER = [640, 360, { x: 158, y: 40, w: 324, h: 250 }];
 
-test('the room uses four flat tones and no others', () => {
+test('the room keeps to a small, flat palette', () => {
   const data = paint(lightRoom(...DESKTOP), { t: 3 });
   const colors = new Set();
   for (let i = 0; i < data.length; i += 4) colors.add(`${data[i]},${data[i + 1]},${data[i + 2]},${data[i + 3]}`);
-  assert.equal(colors.size, 4);
+  assert.ok(colors.size > 20 && colors.size < 100, `${colors.size} colours`);
 });
 
 test('it is dark until the screen lights up', () => {
   const room = lightRoom(...DESKTOP);
   const [off, half, on] = [0, 0.5, 1].map((glow) => sum(paint(room, { glow })));
   assert.ok(off < half && half < on);
-  assert.equal(new Set(paint(room, { glow: 0 })).size, 4); // one colour and its alpha
 });
 
 test('more space means more things, and a phone keeps a bare desk', () => {
@@ -28,7 +27,7 @@ test('more space means more things, and a phone keeps a bare desk', () => {
   const things = (r) => r.solid.reduce((a, b) => a + b, 0);
   assert.equal(things(phone), 0);
   assert.ok(things(desktop) > 4000 && things(wallpaper) > things(desktop));
-  assert.ok(desktop.live.cat && desktop.live.snow && desktop.live.clock && desktop.live.steam);
+  assert.ok(desktop.live.cat && desktop.live.sky && desktop.live.clock && desktop.live.steam);
   assert.deepEqual(Object.values(phone.live), [null, null, null, null]);
 });
 

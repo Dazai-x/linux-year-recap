@@ -21,21 +21,26 @@
         <span id="cardLabel" class="sr">Preview of your card</span>
         <pre id="cardText" class="sr"></pre>
       </div>
+      <canvas id="spider" aria-hidden="true"></canvas>
       <div class="keys">
         <button id="replay" class="key" type="button">Replay</button>
         <button id="export" class="key enter" type="button">Export card</button>
       </div>
     </section>
 
-    <section class="manual" aria-label="Options">
+    <section class="panel" aria-label="Options">
       <nav id="tabs" aria-label="Chapters">
         <a href="#history">History</a><a href="#systems">System</a><a href="#content">Card</a><a href="#window">Window</a><a href="#commands">Commands</a><a href="#friends">Friends</a>
       </nav>
       <div class="scroll" id="scroll" tabindex="-1">
 
+        <header class="logo">
+          <h1>Linux <span>Year Recap</span></h1>
+          <p>Reads your shell history and prints your year on an old monitor.</p>
+        </header>
+
         <section id="history">
-          <h1>Linux year recap</h1>
-          <p class="lead">Reads your shell history and prints your year on an old monitor. Works with bash, zsh, fish, PowerShell and cmd. Nothing leaves this tab.</p>
+          <h2>History</h2>
           <ul id="sources"></ul>
           <div class="load">
             <label class="button main" id="drop"><input id="file" type="file" multiple><span id="fileLabel">Choose a history file</span></label>
@@ -44,36 +49,11 @@
           </div>
           <button id="read" type="button" hidden>Read this text</button>
           <p id="status" class="status" role="status"></p>
-          <div id="secrets" hidden></div>
-          <button id="forget" class="link" type="button" hidden>Forget everything and start over</button>
-
-          <details>
-            <summary>Where do I find it?</summary>
-            <fieldset id="platform" class="seg"><legend class="sr">Your system</legend></fieldset>
-            <div class="help" data-os="linux">
-              <p>bash writes its history when you close the terminal. To save this session now, run:</p>
-              <code>history -a</code>
-              <p>Then choose one of these. Press <kbd>Ctrl</kbd> <kbd>H</kbd> in the file chooser to see hidden files.</p>
-              <code>~/.bash_history</code><code>~/.zsh_history</code><code>~/.local/share/fish/fish_history</code>
-            </div>
-            <div class="help" data-os="wsl">
-              <p>In your WSL terminal, open your home folder in Explorer. Then drag <b>.bash_history</b> or <b>.zsh_history</b> onto this page.</p>
-              <code>history -a; cd ~ &amp;&amp; explorer.exe .</code>
-              <p>Add your PowerShell history too, and both end up on one card.</p>
-            </div>
-            <div class="help" data-os="windows">
-              <p>PowerShell keeps everything in one file. This opens its folder. Drag <b>ConsoleHost_history.txt</b> onto this page.</p>
-              <code>explorer (Split-Path (Get-PSReadLineOption).HistorySavePath)</code>
-              <p>Command Prompt forgets when it closes. Run this in the open window, then copy the result and paste it above.</p>
-              <code>doskey /history</code>
-            </div>
-            <div class="help" data-os="mac">
-              <p>Press <kbd>Cmd</kbd> <kbd>Shift</kbd> <kbd>.</kbd> in the file chooser to see hidden files, then choose:</p>
-              <code>~/.zsh_history</code>
-            </div>
-            <p class="help" data-os="linux wsl">bash saves no dates by default. For a better card next year, add this to <b>~/.bashrc</b>:</p>
-            <code class="help" data-os="linux wsl">HISTTIMEFORMAT="%F %T " HISTSIZE=-1 HISTFILESIZE=-1</code>
-          </details>
+          <details id="secrets" hidden></details>
+          <div class="row">
+            <button id="where" type="button">Where is my file?</button>
+            <button id="forget" type="button" hidden>Start over</button>
+          </div>
           <p id="offline" class="hint" hidden>Ready offline. You can disconnect before you load anything.</p>
         </section>
 
@@ -123,7 +103,7 @@
           <fieldset id="shells" class="seg"><legend>Shell</legend></fieldset>
           <details>
             <summary id="awardCount">Achievements</summary>
-            <ul id="awards"></ul>
+            <ul id="awards" tabindex="0" aria-label="Achievements"></ul>
           </details>
         </section>
 
@@ -138,6 +118,7 @@
           <fieldset id="font" class="seg"><legend><i>E</i> Font</legend></fieldset>
           <label class="check"><i>F</i> Scanlines and glow <input id="effects" type="checkbox"></label>
           <label class="check">Light in the room <input id="lamp" type="checkbox" checked></label>
+          <label class="check">Spider <input id="spiderOn" type="checkbox" checked></label>
         </section>
 
         <section id="commands">
@@ -156,7 +137,7 @@
         <section id="friends">
           <h2>Friends</h2>
           <h3>Compare cards</h3>
-          <p class="hint">Send your link to a friend. When they open it, both cards go head to head. The numbers travel inside the link itself, in a part that browsers never send to a server.</p>
+          <p class="hint">Send your link to a friend, and your cards go head to head. Your numbers travel inside the link, in a part that browsers never send to a server.</p>
           <div class="row"><button id="copyLink" class="main" type="button">Copy my link</button></div>
           <details>
             <summary>Exactly what the link holds</summary>
@@ -173,7 +154,7 @@
             <select id="badgeKind"></select>
           </label>
           <div class="row"><button id="badgeSave" type="button">Download SVG</button><button id="badgeCopy" type="button">Copy Markdown</button></div>
-          <p class="hint">Put <b>linux-recap.svg</b> next to your README, then paste the Markdown into it. The badge is a plain file, with no service behind it.</p>
+          <p class="hint">Put <b>linux-recap.svg</b> next to your README, then paste the Markdown into it.</p>
         </section>
 
         <footer>
@@ -183,6 +164,27 @@
       </div>
     </section>
   </main>
+
+  <dialog id="intro" aria-labelledby="introTitle">
+    <h2 id="introTitle"></h2>
+    <p id="greeting" class="greeting"></p>
+    <div id="step0">
+      <fieldset id="platform" class="seg"><legend class="sr">Your system</legend></fieldset>
+      <div id="treeBox"></div>
+      <p id="treeTip" class="hint"></p>
+      <div id="treeRun" class="run"><code id="treeCode"></code><button id="treeCopy" type="button">Copy</button></div>
+    </div>
+    <div id="step1" hidden></div>
+    <div id="step2" hidden></div>
+    <div class="row foot">
+      <button id="introSkip" type="button">Skip</button>
+      <span id="dots" aria-hidden="true"></span>
+      <button id="introBack" type="button">Back</button>
+      <button id="introFile" type="button">Choose my file</button>
+      <button id="introDemo" type="button">Try sample data</button>
+      <button id="introNext" type="button">Next</button>
+    </div>
+  </dialog>
 
   <div id="dropOver" hidden><strong>Drop your history file</strong></div>
 

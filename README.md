@@ -18,6 +18,7 @@ Turns your shell history into a shareable card that looks like fastfetch on a CR
 - **Looks:** 34 system logos that merge, eight windows, four shapes, seven colour schemes, optional cracks, and a pentester edition that unlocks when the right tools show up
 - **Exports:** PNG as a card, X post, story or wallpaper, and a GIF that types the command, for one page or a tour of all of them
 - **Friends:** a link that holds your numbers after the `#`, which browsers never send to a server, and a README badge as a plain SVG file
+- **A spider:** it walks over the monitor, spins webs and swings from your mouse pointer. Click to call it, or pick it up. It has an off switch in the Window section
 
 ## Run it
 
@@ -33,6 +34,8 @@ npm run dev
 ## Deploy to Cloudflare Pages
 
 Connect the GitHub repository in the Cloudflare dashboard with build command `npm run build` and output directory `dist`. `public/_headers` sets the security headers.
+
+Every card shows the address of the site it was made on. To print another one, set the environment variable `VITE_SITE` for the build, for example `VITE_SITE=example.com`. A local copy prints no address.
 
 ## How it works
 
@@ -50,7 +53,9 @@ Connect the GitHub repository in the Cloudflare dashboard with build command `np
 | `src/card/frames.js`, `wear.js` | The monitors and windows, and their damage |
 | `src/card/dusk.js`, `things.js` | The pixel-art room they stand in, and everything in it |
 | `src/card/render.js`, `gif.js`, `export.js` | Draw it, for the preview, the PNG and the GIF |
-| `src/room.js`, `src/ui/` | The page itself |
+| `src/room.js`, `src/ui/` | The page itself, with the introduction, the menu and the spider |
+| `src/pixels.js` | The palette of all the pixel art |
+| `scripts/build-cursors.mjs` | Draws the mouse pointers in `src/ui/cursors` |
 | `scripts/build-logos.mjs` | Builds `src/data/logos.json` from fastfetch |
 
 **How commands are counted.** Every program run counts once, so `cat x | grep y` is two commands. `sudo pacman` counts as `pacman` and adds one to the sudo count. A path outside the system folders counts as `./script`. "Command of the year" skips everyday commands such as `ls` and `cd`.
@@ -65,7 +70,7 @@ Connect the GitHub repository in the Cloudflare dashboard with build command `np
 
 ## Credits
 
-Logos come from [fastfetch](https://github.com/fastfetch-cli/fastfetch) (MIT). Fonts are JetBrains Mono, VT323 and Archivo (OFL). The colour schemes are [Catppuccin](https://catppuccin.com), [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com) and [Gruvbox](https://github.com/morhetz/gruvbox). Full licence texts are in `public/licenses.txt`.
+Logos come from [fastfetch](https://github.com/fastfetch-cli/fastfetch) (MIT). Fonts are JetBrains Mono, VT323, Jersey 10 and Archivo (OFL). The colour schemes are [Catppuccin](https://catppuccin.com), [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com) and [Gruvbox](https://github.com/morhetz/gruvbox). Full licence texts are in `public/licenses.txt`.
 
 Not affiliated with any distro or with Microsoft. Names and logos belong to their owners.
 

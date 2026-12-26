@@ -1,6 +1,7 @@
 // Comparing cards with a friend, and the README badge.
 import { makeBadge } from '../core/badge.js';
 import { pack, summarize, unpack } from '../core/friend.js';
+import { SITE_URL } from '../site.js';
 import { $, copyText, fmt, make, options, saveFile } from './dom.js';
 
 /**
@@ -56,7 +57,7 @@ export function initFriends(app) {
   options($('badgeKind'), [['title', 'Title'], ['commands', 'Commands'], ['best', 'Command of the year'], ['rank', 'Rarity']], 'title');
   $('badgeKind').addEventListener('change', draw);
   $('badgeSave').addEventListener('click', () => saveFile(badge.file));
-  $('badgeCopy').addEventListener('click', () => copyText($('badgeCopy'), `[![${label()}: ${badges[$('badgeKind').value]()}](linux-recap.svg)](${/^https:/.test(location.href) && !/localhost/.test(location.host) ? location.origin : 'https://github.com/Dazai-x/linux-year-recap'})`));
+  $('badgeCopy').addEventListener('click', () => copyText($('badgeCopy'), `[![${label()}: ${badges[$('badgeKind').value]()}](linux-recap.svg)](${SITE_URL || 'https://github.com/Dazai-x/linux-year-recap'})`));
 
   function draw() {
     const card = mine();
