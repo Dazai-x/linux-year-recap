@@ -1,0 +1,64 @@
+/* The statistics page. The windows, buttons and fonts come from style.css. */
+body { background: #2b3157 conic-gradient(#262b4d 25%, transparent 0 50%, #262b4d 0 75%, transparent 0) 0 0 / 12px 12px; }
+main.scroll { display: grid; grid-template: none / repeat(3, minmax(0, 1fr)); gap: 36px 33px; padding: clamp(24px, 5vh, 54px) max(clamp(15px, 3vw, 42px), (100vw - 1420px) / 2) 40px; overflow-x: clip; }
+.col { display: grid; gap: 33px; align-content: start; }
+.logo { align-content: center; gap: 15px; }
+.logo p { max-width: 46ch; margin: 0; }
+.logo .button { background: var(--light); margin: 3px; }
+footer { grid-column: 1 / -1; }
+
+/* A wide monitor for the sums */
+.screen { grid-column: span 2; display: grid; align-content: center; justify-items: start; gap: 12px; min-height: 216px; margin: 21px; padding: 24px 27px; color: #cfe9ee; background: repeating-linear-gradient(transparent 0 3px, rgb(0 0 0 / .22) 3px 6px), radial-gradient(#10222a, #080c12); box-shadow: 0 0 0 3px var(--k), 0 0 0 18px #dccfae, 0 -21px #f6eeda, 0 21px #a08f68, -21px 0 #ece1c6, 21px 0 #b5a57f, 0 0 0 24px var(--k); font-size: 27px; line-height: 1.1; }
+.screen b { font: inherit; color: #fff; white-space: nowrap; }
+.screen strong { font: 400 60px/.9 VT323, monospace; color: var(--light); text-shadow: 0 0 18px color-mix(in srgb, var(--light) 55%, transparent); }
+#screen { display: grid; gap: 6px; }
+.places { display: flex; flex-wrap: wrap; gap: 12px 15px; margin: 9px 0; }
+.places canvas.empty { filter: brightness(0) invert(.32); }
+
+.scroll section > h2 { min-height: 45px; }
+.scroll section[hidden] { display: none; }
+#mine { --tone: #ef7d57; } #about { --tone: #dccfae; } #distros { --tone: #58c878; --bar: #1f7a45; } #shells { --tone: #58b4f8; --bar: #2563b8; } #used { --tone: #b39bff; --bar: #6a4fcf; } #editors { --tone: #ff9db9; --bar: #b8386a; }
+#join { display: grid; gap: 15px; }
+#payload { max-height: 270px; overflow: auto; }
+#send { justify-self: start; min-width: 132px; margin: 3px; }
+.points { font-size: 23px; line-height: 1.12; }
+
+/* Without numbers there are no charts, so the explanation gets their place */
+@media (min-width: 721px) {
+  .early .col { display: contents; }
+  .early section { align-self: start; }
+  .early #about { grid-column: 2 / -1; }
+}
+#facts:empty { display: none; }
+
+/* Bars */
+table { width: 100%; border-collapse: collapse; font-size: 24px; line-height: 1; }
+tr:hover { background: rgb(26 28 44 / .07); }
+th { padding: 0; font: inherit; text-align: left; width: 1%; }
+th > div { display: flex; align-items: center; gap: 11px; width: 156px; min-height: 36px; }
+th span:not(.icon) { overflow-wrap: anywhere; }
+th .icon { flex: none; width: 27px; height: 27px; margin: 3px; --pad: 2px; }
+th .icon canvas { image-rendering: pixelated; }
+em { flex: none; padding: 0 6px 2px; background: var(--k); color: var(--paper); font: 400 19px/1 'Jersey 10', monospace; }
+td { padding: 0; text-align: right; width: 62px; }
+td.bar { width: auto; }
+.track { position: relative; height: 15px; margin-left: 9px; background: rgb(26 28 44 / .09); }
+.track i { position: absolute; inset: 0 auto 0 0; min-width: 3px; background: var(--bar); }
+.track u { position: absolute; top: -6px; bottom: -6px; width: 3px; margin-left: -1px; background: var(--k); box-shadow: 0 0 0 2px var(--paper); }
+.rows { display: grid; gap: 12px; }
+.rows summary { margin-top: 3px; }
+.rows details[open] summary { margin-bottom: 9px; }
+
+@media (max-width: 1099px) {
+  main.scroll { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logo, .screen { grid-column: 1 / -1; }
+  .col:last-of-type { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  main.scroll { grid-template-columns: minmax(0, 1fr); gap: 30px; }
+  .col { display: contents; }
+  .scroll #shells { order: 1; } .scroll #used { order: 2; } .scroll #editors { order: 3; } .scroll #about { order: 4; } footer { order: 5; }
+  .screen { min-height: 0; margin: 21px; padding: 18px; font-size: 24px; }
+  .screen strong { font-size: 45px; }
+  .places { gap: 9px; }
+}

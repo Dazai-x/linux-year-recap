@@ -5,3 +5,4 @@ dist
 # Never commit a real history by accident
 *_history
 !tests/fixtures/*
+.wrangler

@@ -13,8 +13,47 @@ test('text is never inserted as HTML', () => {
 
 test('nothing is sent, stored or logged', () => {
   for (const f of sources.filter((s) => s !== 'src/sw.js')) {
-    assert.doesNotMatch(read(f), /\bfetch\(|XMLHttpRequest|sendBeacon|WebSocket|EventSource|RTCPeerConnection|localStorage|sessionStorage|indexedDB|document\.cookie|console\./, f);
+    assert.doesNotMatch(read(f), /XMLHttpRequest|sendBeacon|WebSocket|EventSource|RTCPeerConnection|localStorage|sessionStorage|indexedDB|document\.cookie|console\./, f);
+    if (f !== 'src/stats.js') assert.doesNotMatch(read(f), /\bfetch\b/, f);
   }
+});
+
+/** Every file a page loads, found by following the imports. */
+function loads(file, seen = new Set()) {
+  if (seen.has(file) || !file.endsWith('.js')) return seen;
+  seen.add(file);
+  for (const [, to] of read(file).matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]+)['"]/g)) loads(new URL(to, `file:///${file}`).pathname.slice(1), seen);
+  return seen;
+}
+
+test('the page that reads histories never loads code that can send', () => {
+  const main = loads('src/main.js');
+  assert.ok(main.has('src/core/parse.js'));
+  assert.ok(!main.has('src/stats.js'));
+  assert.doesNotMatch(read('index.html'), /src\/stats\.js/);
+});
+
+test('the page that can send never loads code that reads histories', () => {
+  const stats = loads('src/stats.js');
+  assert.ok(stats.has('src/core/share.js'));
+  for (const f of ['src/core/parse.js', 'src/core/shell.js', 'src/core/powershell.js', 'src/core/secrets.js', 'src/main.js']) assert.ok(!stats.has(f), f);
+  assert.doesNotMatch(read('stats/index.html'), /type="file"|<textarea|src\/main\.js/);
+});
+
+test('it talks to its own server only, and sends only what is on the screen after a tick', () => {
+  const code = read('src/stats.js');
+  assert.deepEqual([...code.matchAll(/\bfetch\b(.{0,14})/g)].map((m) => m[1]), ["('/api/stats',", "('/api/share',"]);
+  assert.match(code, /body: \$\('payload'\)\.textContent/);
+  assert.match(code, /async function send\(\) \{\n  if \(!\$\('agree'\)\.checked\) return;/);
+  const box = /<input id="agree"[^>]*>/.exec(read('stats/index.html'))[0];
+  assert.doesNotMatch(box, /checked/);
+  assert.match(read('stats/index.html'), /<button id="send"[^>]* disabled>/);
+});
+
+test('the server logs nothing and keeps no address', () => {
+  for (const f of readdirSync(new URL('worker', root))) assert.doesNotMatch(read(`worker/${f}`), /console\.|\bfetch\((?!request)/, f);
+  assert.doesNotMatch(read('worker/stats.js'), /INSERT[^`]*\bip\b/i);
+  assert.match(read('wrangler.jsonc'), /"observability": \{ "enabled": false/);
 });
 
 test('the security policy blocks every connection, in the page and in the headers', () => {
@@ -24,9 +63,16 @@ test('the security policy blocks every connection, in the page and in the header
   assert.ok(page.includes("connect-src 'none'"));
 });
 
+test('only the statistics page may connect, and only to this site', () => {
+  const blocks = read('public/_headers').replace(/^#.*$/gm, '').split(/\n(?=\/)/).filter((b) => b.includes("connect-src 'self'"));
+  assert.deepEqual(blocks.map((b) => b.split('\n')[0]).filter((path) => path !== '/sw.js'), ['/stats/*']);
+  assert.match(read('vite.config.js'), /path === '\/stats\/index\.html' \? CSP\.replace\("connect-src 'none'", "connect-src 'self'"\) : CSP/);
+});
+
 test('nothing is loaded from another site', () => {
   assert.doesNotMatch(read('src/style.css'), /url\(["']?(https?:)?\/\//);
-  assert.doesNotMatch(read('index.html'), /(src|srcset)="(https?:)?\/\/|<link[^>]+href="(https?:)?\/\//);
+  assert.doesNotMatch(read('src/stats.css'), /url\(/);
+  for (const f of ['index.html', 'stats/index.html']) assert.doesNotMatch(read(f), /(src|srcset)="(https?:)?\/\/|<link[^>]+href="(https?:)?\/\//, f);
   assert.deepEqual(Object.keys(JSON.parse(read('package.json')).dependencies ?? {}), []);
 });
 

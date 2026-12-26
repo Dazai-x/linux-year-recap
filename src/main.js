@@ -11,6 +11,7 @@ import { mergeLogos, moveBorder } from './core/merge.js';
 import { decodeHistory, parseHistory } from './core/parse.js';
 import { cleanTitle, earnedTitles, TITLES } from './core/persona.js';
 import { roasts } from './core/roasts.js';
+import { collect, LEAST, season, toHash } from './core/share.js';
 import { computeStats, defaultYear, guessDistro, listYears } from './core/stats.js';
 import { Room } from './room.js';
 import { SITE, SITE_URL } from './site.js';
@@ -22,6 +23,7 @@ import { icon } from './ui/icons.js';
 import { initIntro } from './ui/intro.js';
 import { drawSecrets } from './ui/secrets.js';
 import { Spider } from './ui/spider.js';
+import { dressWindow } from './ui/windows.js';
 
 const LOGOS = new Map(data.logos.map((l) => [l.id, l]));
 const MAX_FILE = 64 * 1024 * 1024;
@@ -265,6 +267,7 @@ function update({ replay = false } = {}) {
 
   drawControls();
   friends.draw();
+  drawEveryone();
   drawThumbs();
   // A new window opens, and so does a new history.
   if (replay || (off && off.frame !== state.frame)) powerOn(replay === 'print' ? 640 : 0);
@@ -281,6 +284,18 @@ function recount() {
     sudo: computeStats(commands, { year, undated }).sudo, // even when hidden, to list it
     auto: best ? computeStats(commands, { year, undated, hidden }).ofTheYear?.name : null,
   };
+}
+
+/** The door to the public statistics. Your numbers go along in the link, where only that page can read them. */
+function drawEveryone() {
+  const year = season(new Date());
+  const dated = facts.years.length > 0;
+  const why = state.demo ? 'Load your own history first, and you can compare it with everyone. Looking around works right now.'
+    : dated && state.year !== year ? `Pick ${year} under History to compare your year.`
+    : stats.total < LEAST ? `Your card needs at least ${LEAST} commands to compare.` : null;
+  $('everyone').textContent = why ? 'See everyone' : 'Compare my year';
+  $('everyone').href = why ? '/stats/' : `/stats/${toHash(collect({ stats, systems: state.systems, shells: state.shells }))}`;
+  $('everyoneHint').textContent = why ?? 'Opens the statistics page with rounded numbers from your card. Nothing is sent. If you want to add them to the totals, you decide there.';
 }
 
 // The pictures in the menus are real cards, drawn small once things settle.
@@ -750,15 +765,7 @@ for (const a of $('tabs').children) {
   const id = a.hash.slice(1);
   a.ariaLabel = a.textContent;
   a.replaceChildren(make('span', { textContent: a.textContent }), icon(id));
-  const section = $(id);
-  const title = section.querySelector('h2');
-  const fold = make('button', { type: 'button', className: 'fold', ariaExpanded: 'true', ariaLabel: `Roll up ${title.textContent}` });
-  fold.addEventListener('click', () => {
-    fold.ariaExpanded = String(!section.classList.toggle('folded'));
-    followScroll();
-  });
-  title.replaceChildren(icon(id), make('span', { textContent: title.textContent }));
-  title.after(fold);
+  dressWindow($(id), id, followScroll);
 }
 
 const intro = initIntro({

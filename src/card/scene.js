@@ -4,6 +4,7 @@
 import { FRAMES, geometry } from './frames.js';
 import { commandFor, fmt, PAGES } from './pages.js';
 import { makePalette } from './palette.js';
+import { SHELLS } from '../core/share.js';
 
 // adv: character width / font size. size: font size / row height.
 export const FONTS = {
@@ -11,7 +12,7 @@ export const FONTS = {
   jetbrains: { family: 'JetBrains Mono', adv: 0.6, size: 0.8, drop: 0.76 },
 };
 
-export const SHELLS = { bash: 'bash', zsh: 'zsh', fish: 'fish', powershell: 'PowerShell', cmd: 'cmd' };
+export { SHELLS };
 
 const PERIODS = {
   recent: { name: 'recent-history', flag: '--recent', sticker: 'RECENT', best: 'Top pick' },

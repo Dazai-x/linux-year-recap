@@ -72,18 +72,18 @@ main { height: 100dvh; overflow: clip; display: grid; grid-template: minmax(0, 1
 
 /* The menu: little windows on a tiled desktop */
 .panel { position: relative; background: #2b3157 conic-gradient(#262b4d 25%, transparent 0 50%, #262b4d 0 75%, transparent 0) 0 0 / 12px 12px; box-shadow: -3px 0 var(--k), -6px 0 color-mix(in srgb, var(--light) 60%, var(--k)), -9px 0 var(--k); }
-.scroll { position: relative; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 26px clamp(18px, 2vw, 32px) 40px; display: grid; gap: 30px; align-content: start; scrollbar-color: var(--light) #1a1c2c; outline: 0; }
+.scroll { position: relative; height: 100%; overflow-y: auto; overscroll-behavior: contain; padding: 26px clamp(18px, 2vw, 32px) 40px; display: grid; gap: 30px; align-content: start; scrollbar-color: var(--light) #1a1c2c; outline: 0; overflow-anchor: none; /* a pressed button made Chrome scroll away from the finger */ }
 .logo { color: #fff; display: grid; gap: 10px; }
 h1 { font-size: clamp(58px, 6vw, 96px); line-height: .74; letter-spacing: -.01em; color: #fff; text-shadow: 3px 3px var(--k), 6px 6px color-mix(in srgb, var(--light) 80%, var(--k)), 9px 9px var(--k); }
 h1 span { display: block; color: var(--light); text-shadow: 3px 3px var(--k), 6px 6px #fff, 9px 9px var(--k); margin-top: .12em; }
 .logo p { margin-top: 12px; color: #d5dbf0; max-width: 34ch; }
 
-.scroll > section, dialog { --tone: #ef7d57; background: var(--paper); box-shadow: var(--edge), 6px 9px rgb(10 11 20 / .45); }
+.scroll section, dialog { --tone: #ef7d57; background: var(--paper); box-shadow: var(--edge), 6px 9px rgb(10 11 20 / .45); }
 #systems { --tone: #58c878; } #content { --tone: #ffcd75; } #window { --tone: #58b4f8; } #commands { --tone: #b39bff; } #friends { --tone: #ff9db9; }
-.scroll > section { position: relative; display: grid; gap: 18px; margin: 3px; padding: 0 20px 22px; }
-.scroll > section > h2, dialog > h2 { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 -20px 2px; padding: 0 14px; background: var(--tone); box-shadow: 0 3px var(--k), inset 0 3px rgb(255 255 255 / .45); font-size: 34px; line-height: 1; }
+.scroll section { position: relative; display: grid; gap: 18px; margin: 3px; padding: 0 20px 22px; }
+.scroll section > h2, dialog > h2 { display: flex; align-items: center; gap: 12px; min-height: 48px; margin: 0 -20px 2px; padding: 0 14px; background: var(--tone); box-shadow: 0 3px var(--k), inset 0 3px rgb(255 255 255 / .45); font-size: 34px; line-height: 1; }
 /* Title bar stripes, up to the button */
-.scroll > section > h2::after, dialog > h2::after { content: ''; flex: 1; height: 21px; margin-right: 44px; background: repeating-linear-gradient(var(--k) 0 3px, transparent 3px 6px); opacity: .8; }
+.scroll section > h2::after, dialog > h2::after { content: ''; flex: 1; height: 21px; margin-right: 44px; background: repeating-linear-gradient(var(--k) 0 3px, transparent 3px 6px); opacity: .8; }
 .fold { position: absolute; top: 9px; right: 12px; width: 30px; min-height: 30px; padding: 0; background: var(--paper); }
 .fold::before { content: ''; width: 12px; height: 3px; background: var(--k); }
 .fold[aria-expanded=false]::before { height: 12px; background: linear-gradient(var(--k) 0 0) center / 100% 3px no-repeat, linear-gradient(var(--k) 0 0) center / 3px 100% no-repeat; }
@@ -312,8 +312,8 @@ progress::-moz-progress-bar { background: var(--light); }
   nav span { display: inline; padding: 0; }
   nav canvas.px { width: auto !important; height: 24px !important; }
   .scroll { padding: 22px 12px 40px; gap: 26px; }
-  .scroll > section { padding-inline: 16px; }
-  .scroll > section > h2 { margin-inline: -16px; }
+  .scroll section { padding-inline: 16px; }
+  .scroll section > h2 { margin-inline: -16px; }
   h1 { font-size: 66px; }
 }
 @media (max-width: 460px) {
