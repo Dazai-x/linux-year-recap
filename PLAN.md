@@ -1,6 +1,6 @@
 # Plan
 
-## Phase 1: core (built, waiting for review)
+## Phase 1: core (done)
 
 - [x] Upload, drop or paste a history, plus demo mode
 - [x] bash, zsh and fish parsers, with tests
@@ -32,7 +32,7 @@ Decisions that differ from the spec or add to it:
 - **Pasted `history` output** is read too, because that is what people paste.
 - **The distro is guessed** from the package manager until the user picks one.
 
-## Phase 2: extras (built, waiting for review)
+## Phase 2: extras (done)
 
 - [x] Secret scanner that masks what it finds and writes the removal commands
 - [x] Typo hall of fame and rarest command
