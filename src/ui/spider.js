@@ -1,13 +1,18 @@
-// The resident spider. It wanders over the monitor and the wall, spins a web
-// now and then, and has opinions about your mouse: it hurries away from sudden
-// moves, and swings over on a thread when the pointer rests. You can pick it up.
+// The resident spider. It wanders over the wall, walks behind the monitor, peeks
+// over its edge and climbs across the screen. It spins a web now and then, and
+// has opinions about your mouse: it hides from sudden moves, and swings over on
+// a thread when the pointer rests. You can pick it up.
+//
+// Its canvas lies either in front of the monitor or behind it. It only changes
+// sides while the spider stands clear of the monitor, so nothing ever jumps.
 //
 // Legs are not animated by hand. Every foot stands still until its body has
 // moved too far away, and then steps to where it should be.
 import { PALETTE } from '../pixels.js';
 
 const WALK = 24; // spider pixels a second
-const RUN = 95;
+const RUN = 95; // at this speed it stops up to 6 pixels early
+const CLEAR = 17; // this far from the monitor, no leg touches it
 const GRAVITY = 260;
 const TAU = Math.PI * 2;
 
@@ -40,7 +45,9 @@ export class Spider {
     this.feet = LEGS.map(() => ({ x: 40, y: 20, from: null, to: null, step: 1 }));
     this.mouse = { x: -99, y: -99, still: 0, fast: 0, inside: false };
     this.state = 'walk';
-    this.goal = null;
+    this.goal = null; // { x, y, speed?, behind?, wait?, trick?, call? }
+    this.plan = []; // the goals after this one
+    this.behind = false; // is it on the far side of the monitor?
     this.timer = 0;
     this.rope = null; // { x, y, length } or { mouse: true, length }
     this.web = null; // { x, y, sx, sy, size, done, age }
@@ -79,17 +86,19 @@ export class Spider {
     Object.assign(this.mouse, p);
     this.mouse.still = 0;
     this.mouse.fast = Math.max(this.mouse.fast, jump);
-    const near = Boolean(this.running && p.inside && far(p, this.at) < 12 && !e.target.closest?.('button, a, dialog'));
+    const near = Boolean(this.running && p.inside && !this.hidden() && far(p, this.at) < 12 && !e.target.closest?.('button, a, dialog'));
     document.documentElement.classList.toggle('near', near);
   }
   touch(e) {
     if (!this.running || e.target.closest?.('button, a, input, select, textarea, label, dialog, .panel')) return;
     this.look(e);
-    if (far(this.mouse, this.at) > 13) {
+    if (this.hidden() || far(this.mouse, this.at) > 13) {
       if (this.mouse.inside && this.state !== 'held') this.swing(); // a click calls it over
       return;
     }
     e.preventDefault();
+    this.behind = false;
+    this.plan = [];
     this.state = 'held';
     this.rope = { mouse: true, length: 9 };
     this.held = { at: performance.now(), x: this.mouse.x, y: this.mouse.y };
@@ -113,37 +122,123 @@ export class Spider {
     const k = 1 / this.pixel;
     return { w: this.canvas.width, h: c.floor * k, x: c.x * k, y: c.y * k, cw: c.w * k, ch: c.h * k };
   }
-  /** Somewhere new to be: mostly on the monitor, sometimes on the wall. */
+  /** How far a point is outside the monitor. Less than zero is over it. */
+  gap(p, b = this.bounds()) { return Math.max(b.x - p.x, p.x - b.x - b.cw, b.y - p.y, p.y - b.y - b.ch); }
+  isClear(b) { return this.gap(this.at, b) >= CLEAR - 2; }
+  hidden() { return this.behind && this.gap(this.at) < 0; }
+
+  /** A point beyond one side of the monitor: `along` goes from 0 to 1, `out` is the distance. */
+  beside(side, along, out, b = this.bounds()) {
+    const flat = side === 'top' || side === 'bottom';
+    const far1 = side === 'right' || side === 'bottom';
+    const x = flat ? b.x + b.cw * along : far1 ? b.x + b.cw + out : b.x - out;
+    const y = flat ? (far1 ? b.y + b.ch + out : b.y - out) : b.y + b.ch * along;
+    return { x, y };
+  }
+  /** The sides it can walk around. Under the monitor there is not always room. */
+  sides(b) { return ['top', 'left', 'right', ...(b.h - b.y - b.ch > CLEAR + 4 ? ['bottom'] : [])]; }
+  /** The nearest way off the monitor. */
+  exit(b) {
+    const out = { left: this.at.x - b.x, right: b.x + b.cw - this.at.x, top: this.at.y - b.y, bottom: b.y + b.ch - this.at.y };
+    const side = this.sides(b).reduce((x, y) => (out[y] < out[x] ? y : x));
+    const along = side === 'top' || side === 'bottom' ? (this.at.x - b.x) / b.cw : (this.at.y - b.y) / b.ch;
+    return { side, along: clamp(along, 0.06, 0.94), distance: out[side] };
+  }
+  onScreen(b) { return { x: b.x + b.cw * (0.08 + Math.random() * 0.84), y: b.y + b.ch * (0.06 + Math.random() * 0.85), behind: false }; }
+  /** A free spot on the wall or the desk, or nothing on a small screen. */
+  onWall(b) {
+    const strips = [
+      [12, b.w - 12, 12, b.y - CLEAR], [12, b.w - 12, b.y + b.ch + CLEAR, b.h - 6],
+      [12, b.x - CLEAR, 12, b.h - 8], [b.x + b.cw + CLEAR, b.w - 12, 12, b.h - 8],
+    ].filter(([x0, x1, y0, y1]) => x1 - x0 > 4 && y1 - y0 > 4);
+    if (!strips.length) return null;
+    const [x0, x1, y0, y1] = pick(strips);
+    return { x: x0 + Math.random() * (x1 - x0), y: y0 + Math.random() * (y1 - y0), behind: true };
+  }
+
+  follow(plan) {
+    this.plan = plan;
+    this.step();
+  }
+  step() {
+    this.goal = this.plan.shift();
+    if (!this.goal) { this.next(); return; }
+    if (this.goal.behind !== undefined && (this.isClear() || this.hidden())) this.behind = this.hidden() ? true : this.goal.behind;
+    this.state = this.goal.speed ? 'flee' : 'walk';
+    this.timer = 16; // nothing is this far away, so by then it is lost
+  }
+
+  /** From behind the monitor: look over the edge, come out, and climb onto the screen. */
+  climbOver(b, side = pick(['top', 'top', ...this.sides(b)])) {
+    // The cat sleeps on the right half of the monitor. Better not wake it.
+    const along = side === 'top' ? 0.1 + Math.random() * 0.42 : 0.12 + Math.random() * 0.7;
+    return [
+      { ...this.beside(side, along, -9, b), behind: true },
+      { ...this.beside(side, along, 1, b), behind: true, wait: 1.3 + Math.random() * 1.4, trick: 'look' },
+      { ...this.beside(side, along, CLEAR + 1, b), behind: true },
+      this.onScreen(b),
+    ];
+  }
+  /** Out of sight, as fast as eight legs go. */
+  hide(b) {
+    const { side, along } = this.exit(b);
+    this.follow([
+      ...(this.behind ? [] : [{ ...this.beside(side, along, CLEAR + 5, b), speed: RUN }]),
+      { ...this.beside(side, along, -14, b), behind: true, speed: RUN, wait: 1.6 + Math.random() * 1.5, trick: 'look' },
+      ...this.climbOver(b, side).slice(1),
+    ]);
+  }
+
+  /** Somewhere new to be: across the screen, along the wall, or around the back. */
   wander() {
     const b = this.bounds();
-    const onScreen = Math.random() < 0.72;
-    this.goal = onScreen
-      ? { x: b.x + b.cw * (0.08 + Math.random() * 0.84), y: b.y + b.ch * (0.03 + Math.random() * 0.88) }
-      : { x: 12 + Math.random() * (b.w - 24), y: 14 + Math.random() * Math.max(10, b.h - 24) };
-    this.state = 'walk';
+    const luck = Math.random();
+    if (this.hidden()) { this.follow(this.climbOver(b)); return; }
+    if (this.isClear(b)) { // on the wall
+      const wall = luck < 0.4 && this.onWall(b);
+      this.follow(wall ? [wall] : luck < 0.75 ? this.climbOver(b) : [this.onScreen(b)]);
+      return;
+    }
+    if (luck < 0.45) { this.follow([this.onScreen(b)]); return; }
+    const { side, along } = this.exit(b);
+    const leave = this.beside(side, along, CLEAR + 1, b);
+    const wall = luck > 0.8 && this.onWall(b);
+    this.follow([leave, ...(wall ? [wall] : this.climbOver(b))]);
   }
   swing() {
+    const b = this.bounds();
+    this.bored = 14 + Math.random() * 10;
+    if (this.behind && !this.isClear(b)) { // it has to come out first
+      const { side, along } = this.exit(b);
+      this.follow([{ ...this.beside(side, along, CLEAR + 5, b), speed: RUN, call: true }]);
+      return;
+    }
+    this.behind = false;
+    this.plan = [];
     this.state = 'shoot';
     this.timer = 0.28;
-    this.bored = 14 + Math.random() * 10;
   }
   next() {
     const b = this.bounds();
+    if (this.hidden()) { this.wander(); return; }
+    if (this.isClear(b)) this.behind = false;
     const luck = Math.random();
-    if (luck < 0.36) { this.state = 'pause'; this.timer = 1.2 + Math.random() * 2.6; this.trick = pick(['wave', 'look', 'rub']); }
-    else if (luck < 0.5 && !this.web && b.y > 20) { this.state = 'toweb'; this.goal = { x: b.x + b.cw - 5, y: b.y - 3 }; }
-    else if (luck < 0.66 && this.at.y < b.h * 0.45) { this.state = 'drop'; this.rope = { x: this.at.x, y: this.at.y, length: 2 }; this.reel = 30 + Math.random() * 45; this.down = true; this.speed = { x: 0, y: 0 }; }
+    const inView = this.at.x > 8 && this.at.x < b.w - 8 && this.at.y > 6;
+    if (luck < 0.3 && inView) { this.state = 'pause'; this.timer = 1.2 + Math.random() * 2.6; this.trick = pick(['wave', 'look', 'rub']); }
+    else if (luck < 0.42 && inView && !this.web && !this.behind && b.y > 20) { this.state = 'toweb'; this.goal = { x: b.x + b.cw - 5, y: b.y - 3 }; }
+    else if (luck < 0.55 && inView && !this.behind && this.at.y < b.h * 0.45) { this.state = 'drop'; this.rope = { x: this.at.x, y: this.at.y, length: 2 }; this.reel = 30 + Math.random() * 45; this.down = true; this.speed = { x: 0, y: 0 }; }
     else this.wander();
   }
 
   crawl(dt, speed) {
     const want = Math.atan2(this.goal.y - this.at.y, this.goal.x - this.at.x);
     const turn = ((want - this.heading + Math.PI * 3) % TAU) - Math.PI;
-    this.heading += clamp(turn, -5 * dt, 5 * dt);
+    const agile = speed > WALK ? 14 : 5;
+    this.heading += clamp(turn, -agile * dt, agile * dt);
     const pace = speed * (Math.abs(turn) > 1.2 ? 0.35 : 1);
     this.at.x += Math.cos(this.heading) * pace * dt;
     this.at.y += Math.sin(this.heading) * pace * dt;
-    return far(this.at, this.goal) < 4;
+    return far(this.at, this.goal) < (speed > WALK ? 6 : 2.5);
   }
 
   /** Hangs from a point: gravity, a little drag, and a rope that can't stretch. */
@@ -172,28 +267,36 @@ export class Spider {
     if (this.emote && (this.emote.left -= dt) <= 0) this.emote = null;
 
     const walking = ['walk', 'pause', 'toweb', 'weave'].includes(this.state);
-    if (walking && mouse.inside && mouse.fast > 7 && far(mouse, this.at) < 26) {
-      const away = Math.atan2(this.at.y - mouse.y, this.at.x - mouse.x);
-      this.goal = { x: clamp(this.at.x + Math.cos(away) * 80, 10, b.w - 10), y: clamp(this.at.y + Math.sin(away) * 80, 12, b.h - 8) };
-      this.state = 'flee';
-      this.timer = 1.1;
+    if (walking && !this.hidden() && mouse.inside && mouse.fast > 7 && far(mouse, this.at) < 26) {
+      if (this.behind && !this.isClear(b)) this.hide(b); // ducks
+      else if (!this.isClear(b) && this.exit(b).distance < 75 && Math.random() < 0.75) this.hide(b);
+      else {
+        const away = Math.atan2(this.at.y - mouse.y, this.at.x - mouse.x);
+        // On the wall it may run behind the monitor, and then it stays there for a bit.
+        if (this.isClear(b)) this.behind = true;
+        this.follow([{ x: clamp(this.at.x + Math.cos(away) * 80, 10, b.w - 10), y: clamp(this.at.y + Math.sin(away) * 80, 12, b.h - 8), speed: RUN, wait: 0.6, trick: 'look' }]);
+      }
       this.emote = { rows: SHOCK, left: 0.7 };
     } else if (walking && this.bored < 0 && mouse.inside && mouse.still > 1.4 && mouse.still < 30 && mouse.y > 24 && far(mouse, this.at) > 24) {
       this.swing();
     }
 
-    if (this.state === 'walk' || this.state === 'toweb') {
-      if (!this.goal) this.wander();
+    if (this.state === 'toweb') {
       if (this.crawl(dt, WALK)) {
-        if (this.state === 'toweb') {
-          this.state = 'weave';
-          this.web = { x: b.x + b.cw - 1, y: b.y, done: 0, age: 0 };
-        } else this.next();
+        this.state = 'weave';
+        this.web = { x: b.x + b.cw - 1, y: b.y, done: 0, age: 0 };
       }
-    } else if (this.state === 'flee') {
-      if (this.crawl(dt, RUN) || (this.timer -= dt) < 0) this.next();
+    } else if (this.state === 'walk' || this.state === 'flee') {
+      if (!this.goal) this.wander();
+      // Nobody sees it back there, so it doesn't dawdle.
+      if (this.crawl(dt, this.goal.speed ?? (this.hidden() ? WALK * 1.9 : WALK)) || (this.timer -= dt) < 0) {
+        const { wait, trick, call } = this.goal;
+        if (call) this.swing();
+        else if (wait) { this.state = 'pause'; this.timer = wait; this.trick = trick; }
+        else this.step();
+      }
     } else if (this.state === 'pause') {
-      if ((this.timer -= dt) < 0) this.wander();
+      if ((this.timer -= dt) < 0) { if (this.plan.length) this.step(); else this.wander(); }
     } else if (this.state === 'weave') {
       this.web.done += dt / 7;
       const turn = this.web.done * 26;
@@ -225,8 +328,10 @@ export class Spider {
       this.at.y += this.speed.y * dt;
       if ((this.timer -= dt) < 0 || this.at.y > b.h - 6) { this.speed = { x: 0, y: 0 }; this.heading = Math.PI / 2; this.wander(); }
     }
-    this.at.x = clamp(this.at.x, 8, b.w - 8);
-    this.at.y = clamp(this.at.y, 6, Math.max(20, b.h - 4));
+    // On foot it may leave the picture for a moment to get around the monitor.
+    const over = ['walk', 'flee', 'pause'].includes(this.state) ? CLEAR + 9 : 0;
+    this.at.x = clamp(this.at.x, 8 - over, b.w - 8 + over);
+    this.at.y = clamp(this.at.y, 6 - over, Math.max(20, b.h - 4));
     if (this.web && (this.web.age += dt) > 60) this.web = null;
     this.walkFeet(dt);
   }
@@ -277,6 +382,7 @@ export class Spider {
   }
 
   draw() {
+    this.canvas.classList.toggle('behind', this.behind);
     const g = this.canvas.getContext('2d');
     g.clearRect(0, 0, this.canvas.width, this.canvas.height);
     const dot = (x, y, c) => { g.fillStyle = PALETTE[c] ?? c; g.fillRect(Math.round(x), Math.round(y), 1, 1); };
@@ -290,7 +396,7 @@ export class Spider {
     if (this.web) {
       const { x, y, done, age } = this.web;
       const silk = age > 52 ? 'rgba(244,244,244,.25)' : 'rgba(244,244,244,.55)';
-      const spokes = [-0.15, 0.32, 0.78, 1.25, 1.72].map((a) => ({ x: Math.cos(-a) * 27, y: Math.sin(-a) * 27 }));
+      const spokes = [0.04, 0.41, 0.78, 1.16, 1.53].map((a) => ({ x: Math.cos(-a) * 27, y: Math.sin(-a) * 27 }));
       spokes.forEach((s, i) => { const k = clamp(done * 9 - i, 0, 1); if (k) line({ x, y }, { x: x + s.x * k, y: y + s.y * k }, silk); });
       for (let ring = 1; ring <= 5; ring++) {
         for (let i = 0; i < 4; i++) {
