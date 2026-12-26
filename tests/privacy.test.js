@@ -51,7 +51,9 @@ test('it talks to its own server only, and sends only what is on the screen afte
 });
 
 test('the server logs nothing and keeps no address', () => {
-  for (const f of readdirSync(new URL('worker', root))) assert.doesNotMatch(read(`worker/${f}`), /console\.|\bfetch\((?!request)/, f);
+  for (const f of readdirSync(new URL('worker', root))) assert.doesNotMatch(read(`worker/${f}`), /console\.|(?<!\.)\bfetch\((?!request)/, f);
+  // The door counts addresses, so it must not be able to write anything down
+  assert.doesNotMatch(read('worker/door.js').replace(/^\s*(\/\/|\*|\/\*).*$/gm, ''), /storage|constructor|ctx|env|sql|import/i);
   assert.doesNotMatch(read('worker/stats.js'), /INSERT[^`]*\bip\b/i);
   assert.match(read('wrangler.jsonc'), /"observability": \{ "enabled": false/);
 });

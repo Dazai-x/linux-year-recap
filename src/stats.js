@@ -172,7 +172,7 @@ async function load(cache = 'default') {
 // --- Sending, only when asked ----------------------------------------------
 
 const PROBLEMS = {
-  slow: 'Too many at once from your network. Wait a minute and try again.',
+  slow: 'Too many from your network. Try again in an hour.',
   full: 'Today is full. It starts again at midnight UTC.',
   invalid: 'The server did not accept these numbers. Open this page from your card again.',
 };

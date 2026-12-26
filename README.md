@@ -20,7 +20,7 @@ The statistics page at `/stats/` shows what everyone's terminals look like toget
 - That text holds your distros, your shells, a rounded total, and rounded counts for a [fixed list of 50 commands](src/core/share.js). No name, arguments, paths or dates.
 - The server adds the numbers to totals and keeps no copy, so nothing in the database is about one person. That also means a recap can't be taken back.
 - The public page starts at 10 recaps, hides groups smaller than 5, and changes only after 5 more recaps. Nobody can compare two versions to find one person's numbers.
-- Cloudflare hosts the site and sees visitors' addresses, like every host. The rate limit counts them in memory for a minute. They are never written to the database, and the Worker's logs are off.
+- Cloudflare hosts the site and sees visitors' addresses, like every host. To stop floods, the server remembers the address of a sender for an hour, in memory only. Addresses are never written to a database, and the Worker's logs are off.
 - The statistics page can talk to its own site only, and never sees your history.
 
 ## What it does
@@ -54,7 +54,7 @@ Create a Worker from the GitHub repository in the Cloudflare dashboard, with bui
 
 The first deploy creates the database for the statistics. The build token needs the permission **Account → D1 → Edit** for that, which Cloudflare's default token doesn't have. If the database is missing, `/stats/` says so and everything else works.
 
-It is made for the free plan. A day takes at most 1,700 recaps, which stays below the free limit for database writes. The number is in `worker/stats.js`.
+It is made for the free plan. A day takes at most 1,700 recaps, which stays below the free limit for database writes. One address can send 10 an hour. The numbers are in `worker/stats.js` and `worker/door.js`.
 
 Every card shows the address of the site it was made on. To print another one, set the environment variable `VITE_SITE` for the build, for example `VITE_SITE=example.com`. A local copy prints no address.
 

@@ -7,10 +7,11 @@
   // Only /api/ reaches the Worker. Everything else is a file from dist.
   "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "linux-year-recap" }],
-  // Five recaps a minute from one address. Cloudflare counts in memory and forgets.
-  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2026", "simple": { "limit": 5, "period": 60 } }],
+  // Counts requests from one address, in memory only. See worker/door.js.
+  "durable_objects": { "bindings": [{ "name": "DOOR", "class_name": "Door" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Door"] }],
   // No request logs, because they would hold addresses.
   "observability": { "enabled": false },
   // Test copies of other branches. They have no database, so /stats/ says it is not available.
-  "previews": {}
+  "previews": { "durable_objects": { "bindings": [{ "name": "DOOR", "class_name": "Door" }] } }
 }

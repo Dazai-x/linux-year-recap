@@ -59,9 +59,10 @@ async function shortText(request) {
 export async function share(request, env, now) {
   // Only this site's own page may send. Browsers set this header themselves.
   if (request.headers.get('origin') !== new URL(request.url).origin) return [403, { error: 'origin' }];
-  // Cloudflare keeps this count in memory for a minute. The address goes nowhere else.
-  const { success } = await env.LIMIT.limit({ key: caller(request.headers.get('cf-connecting-ip')) });
-  if (!success) return [429, { error: 'slow' }];
+  // The door counts in memory and forgets after an hour. The address goes nowhere else.
+  const door = await env.DOOR.getByName('door').fetch('https://door/', { method: 'POST', body: caller(request.headers.get('cf-connecting-ip')) });
+  if (door.status === 429) return [429, { error: 'slow' }];
+  if (!door.ok) throw new Error('no door');
   if (!/^application\/json\b/i.test(request.headers.get('content-type') ?? '')) return [415, { error: 'type' }];
   const text = await shortText(request);
   if (text === null) return [413, { error: 'size' }];

@@ -2,6 +2,8 @@
 // is served by Cloudflare directly and never comes past here.
 import { read, share } from './stats.js';
 
+export { Door } from './door.js';
+
 const ROUTES = { '/api/share': { POST: share }, '/api/stats': { GET: read } };
 
 export default {

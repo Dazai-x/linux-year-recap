@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { AN_HOUR, Door } from '../worker/door.js';
 import worker from '../worker/index.js';
 import { A_DAY, caller, GROUP, NEEDED, share } from '../worker/stats.js';
 
@@ -11,20 +12,22 @@ function d1() {
   let writes = 0;
   const prepare = (sql) => {
     const make = (values) => ({
+      run: async () => make(values).now(),
       bind: (...v) => make(v),
       first: async () => sqlite.prepare(sql).get(...values) ?? null,
       all: async () => ({ results: sqlite.prepare(sql).all(...values) }),
-      run: async () => { writes += Number(sqlite.prepare(sql).run(...values).changes); },
+      now: () => { writes += Number(sqlite.prepare(sql).run(...values).changes); },
     });
     return make([]);
   };
-  const batch = async (list) => { sqlite.exec('BEGIN'); try { for (const s of list) await s.run(); sqlite.exec('COMMIT'); } catch (e) { sqlite.exec('ROLLBACK'); throw e; } };
+  // Like D1, a batch finishes before the next one starts
+  const batch = async (list) => { sqlite.exec('BEGIN'); try { for (const s of list) s.now(); sqlite.exec('COMMIT'); } catch (e) { sqlite.exec('ROLLBACK'); throw e; } };
   return { prepare, batch, sqlite, writes: () => writes, rows: (sql) => sqlite.prepare(sql).all().map((r) => ({ ...r })) };
 }
-const server = ({ limit = Infinity } = {}) => {
-  const seen = new Map();
-  return { DB: d1(), LIMIT: { seen, limit: async ({ key }) => { seen.set(key, (seen.get(key) ?? 0) + 1); return { success: seen.get(key) <= limit }; } } };
-};
+const doorway = (door) => ({ getByName: (name) => ({ fetch: async (url, init) => { assert.equal(name, 'door'); return door.fetch(new Request(url, init)); } }) });
+const openDoor = () => doorway({ fetch: async () => new Response(null, { status: 204 }) });
+/** The site without its limit, or with the real one: server(new Door()). */
+const server = (door) => ({ DB: d1(), DOOR: door ? doorway(door) : openDoor() });
 const SITE = 'https://recap.example';
 const recap = (more = {}) => ({ distros: ['arch'], shells: ['zsh'], total: 13000, commands: { git: 1000, vim: 420 }, ...more });
 const post = (env, body = recap(), headers = {}) => worker.fetch(new Request(`${SITE}/api/share`, {
@@ -45,15 +48,51 @@ test('it keeps totals and nothing about one recap', async () => {
   ]);
 });
 
-test('the address of the sender is only used to slow down, never stored', async () => {
-  const env = server({ limit: 5 });
-  const answers = [];
-  for (let i = 0; i < 7; i++) answers.push((await post(env)).status);
-  assert.deepEqual(answers, [200, 200, 200, 200, 200, 429, 429]);
+test('one address gets ten an hour, and is never stored', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const env = server(new Door());
+  // All at once, like a script would
+  const answers = (await Promise.all(Array.from({ length: 40 }, () => post(env)))).map((a) => a.status).sort();
+  assert.deepEqual(answers, [...Array(AN_HOUR).fill(200), ...Array(40 - AN_HOUR).fill(429)]);
   assert.equal((await post(env, recap(), { 'cf-connecting-ip': '198.51.100.9' })).status, 200);
   const everything = JSON.stringify(env.DB.rows("SELECT name FROM sqlite_master WHERE type = 'table'").flatMap(({ name }) => env.DB.rows(`SELECT * FROM ${name}`)));
   assert.doesNotMatch(everything, /203\.0|198\.51/);
 });
+
+test('the door forgets an address after an hour, and not before', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1e12 });
+  const door = new Door();
+  const knock = async (who = '203.0.113.7') => (await door.fetch(new Request('https://door/', { method: 'POST', body: who }))).status;
+  const wait = (minutes) => { for (let i = 0; i < minutes; i++) t.mock.timers.tick(6e4); };
+  for (let i = 0; i < AN_HOUR / 2; i++) assert.equal(await knock(), 204);
+  wait(30);
+  for (let i = 0; i < AN_HOUR / 2; i++) assert.equal(await knock(), 204);
+  assert.equal(await knock(), 429);
+  wait(29);
+  assert.equal(await knock(), 429, 'still within the hour');
+  wait(1);
+  for (let i = 0; i < AN_HOUR / 2; i++) assert.equal(await knock(), 204, 'the first half is an hour old');
+  assert.equal(await knock(), 429, 'the second half is not');
+});
+
+test('the door is awake while it remembers someone, and rests when it does not', async (t) => {
+  let waiting = 0;
+  t.mock.method(globalThis, 'setTimeout', (run) => { waiting++; next = run; });
+  t.mock.timers.enable({ apis: ['Date'], now: 1e12 });
+  let next;
+  const door = new Door();
+  const knock = (who) => door.fetch(new Request('https://door/', { method: 'POST', body: who }));
+  await knock('a');
+  await knock('b');
+  assert.equal(waiting, 1, 'one timer is enough for everyone');
+  let minutes = 0;
+  while (next) { const run = next; next = null; t.mock.timers.setTime(1e12 + ++minutes * 6e4); run(); }
+  assert.equal(minutes, 60, 'the last timer runs when the hour is over');
+  await knock('a');
+  assert.ok(next, 'and it starts again with the next visitor');
+});
+
+test('one address can fill only a small part of the day', () => assert.ok(AN_HOUR * 24 < A_DAY * 0.15));
 
 test('one IPv6 customer counts as one', () => {
   assert.equal(caller('2001:db8:1:2:aaaa::1'), caller('2001:db8:1:2:ffff:1:2:3'));
@@ -136,13 +175,17 @@ test('each season has its own totals', async () => {
 test('a full day fits in the free plan', () => assert.ok(A_DAY * (1 + 1 + 3 + 3 + 50) <= 100000));
 
 test('without a database it says so, and does not say why', async () => {
-  for (const env of [{}, { LIMIT: server().LIMIT }, { LIMIT: server().LIMIT, DB: { batch: async () => { throw new Error('secret detail'); }, prepare: () => ({}) } }]) {
+  const broken = { getByName: () => ({ fetch: async () => new Response(null, { status: 500 }) }) };
+  for (const env of [{}, { DOOR: openDoor() }, { DOOR: openDoor(), DB: { batch: async () => { throw new Error('secret detail'); }, prepare: () => ({}) } }]) {
     for (const answer of [await post(env), await worker.fetch(new Request(`${SITE}/api/stats`), env)]) {
       assert.equal(answer.status, 503);
       assert.deepEqual(await answer.json(), { error: 'down' });
       assert.equal(answer.headers.get('cache-control'), 'no-store');
     }
   }
+  const env = { DB: d1(), DOOR: broken };
+  assert.equal((await post(env)).status, 503, 'without the limit nobody gets in');
+  assert.equal(env.DB.writes(), 0);
 });
 
 test('other addresses and methods lead nowhere', async () => {

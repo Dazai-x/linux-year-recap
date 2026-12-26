@@ -83,7 +83,7 @@ The 50: `git docker podman kubectl ssh scp rsync curl wget vim nvim nano emacs c
 2. **`/stats/` shows the exact text that would be sent**, an unticked checkbox and a Send button that wakes up when it is ticked. This page may talk to its own site only, and never sees the history. Comparing works without sending.
 3. **A small Cloudflare Worker** answers `POST /api/share` and `GET /api/stats`. All other files are served as they are now. It refuses anything with an unknown field, name or number, anything over 4 KB, and requests from other sites.
 4. **Only totals are stored.** D1 holds one row per year and name: how many people, how many uses. A recap is added to them and then gone, so no row in the database is about one person.
-5. **Rate limit:** 5 a minute per address, and 1,700 a day for everyone, which stays inside the free plan. Cloudflare counts addresses in memory for a minute. They are never written to the database, and the Worker's logs are off.
+5. **Rate limit:** 10 an hour per address, and 1,700 a day for everyone, which stays inside the free plan. One Durable Object counts addresses, in memory only. They are never written down, and the Worker's logs are off. The first version used Cloudflare's rate limit binding. That one is approximate, and a script that opened a new connection each time got past it.
 
 ### The public page
 
@@ -112,3 +112,5 @@ The 50: `git docker podman kubectl ssh scp rsync curl wget vim nvim nano emacs c
 
 - With only totals stored, a fake recap can't be found and removed later. The limits above keep the damage small, and a whole year can be reset.
 - Without accounts or cookies, the same person can send twice.
+- Someone with many addresses gets ten an hour from each. The daily maximum is the limit for that.
+- The count starts again when the object restarts, for example after an update of the site.
