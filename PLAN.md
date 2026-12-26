@@ -26,7 +26,7 @@ Added after the first review:
 
 Decisions that differ from the spec or add to it:
 
-- **Browser-enforced privacy.** A security policy blocks all connections. Phase 3 needs one exception, for the stats endpoint only.
+- **Browser-enforced privacy.** A security policy blocks all connections. Phase 3 keeps it that way, see below.
 - **Shapes and window styles** were planned for Phase 2 and are here already.
 - **"Fill" and sliders.** The first logo is always the shape, so sliders appear only with three distros, to divide the other two.
 - **Pasted `history` output** is read too, because that is what people paste.
@@ -61,6 +61,51 @@ Decisions worth knowing:
 - **Rarity is not a comparison.** Without shared statistics there is nothing honest to compare with, so it adds up achievements. Phase 3 could change that.
 - **Friend links hold everything after the `#`.** Browsers never send that part to a server. A link is still public to whoever sees it, so the page lists exactly what is in it.
 
-## Phase 3: opt-in anonymous stats
+## Phase 3: opt-in anonymous stats (planned)
 
-Unticked checkbox with the exact data shown, Cloudflare Worker with validation and rate limiting, D1, public "State of the Terminal" page.
+A second page at `/stats/`, the "State of the Terminal": what everyone's terminals look like together. People can compare their own year with it, and add theirs if they want to.
+
+### What is sent, and only after two clicks
+
+```json
+{ "distros": ["arch", "kali"], "shells": ["zsh"], "total": 13000, "commands": { "git": 1000, "ssh": 420 } }
+```
+
+- Distros and shells are ids from the site's own lists. The total and the counts are rounded to two digits.
+- Commands come from a fixed list of 50. Anything else is left out, and so is every command you hid on your card.
+- No name, arguments, paths, dates or years. The server decides which year's page it belongs to.
+
+The 50: `git docker podman kubectl ssh scp rsync curl wget vim nvim nano emacs code tmux python python3 pip node npm cargo go make gcc ls cd cat grep rg find fzf sed awk rm mkdir sudo man systemctl journalctl htop btop ps kill pacman yay apt dnf flatpak nix nmap`
+
+### How it works
+
+1. **The page that reads your history still can't send anything.** `connect-src 'none'` stays as it is. A button opens `/stats/` with the numbers above after the `#`, which browsers never send. This replaces the exception that Phase 1 expected.
+2. **`/stats/` shows the exact text that would be sent**, an unticked checkbox and a Send button that wakes up when it is ticked. This page may talk to its own site only, and never sees the history. Comparing works without sending.
+3. **A small Cloudflare Worker** answers `POST /api/share` and `GET /api/stats`. All other files are served as they are now. It refuses anything with an unknown field, name or number, anything over 4 KB, and requests from other sites.
+4. **Only totals are stored.** D1 holds one row per year and name: how many people, how many uses. A recap is added to them and then gone, so no row in the database is about one person.
+5. **Rate limit:** 5 a minute per address, and a daily maximum for everyone. Cloudflare counts addresses in memory for a minute. They are never written to the database, and the Worker's logs are off.
+
+### The public page
+
+- Number of recaps and commands, distros, shells, most used commands, and vim against nano against Emacs
+- Ranked by people, not by uses, so one invented recap counts as one person at most
+- Nothing is shown for a group smaller than 5 people, and the page waits for the first 10 recaps
+- Same retro look, works on phones, and says so when there is no connection
+
+### Steps
+
+- [ ] Shared rules for both sides (`src/core/share.js`): the list, the rounding, the checks
+- [ ] The Worker, tested against a real SQLite database
+- [ ] The `/stats/` page, and the button on the main page
+- [ ] Security headers, offline copy and privacy tests for two pages, README
+- [ ] Everything together in a local copy of Cloudflare, then stop for review
+
+### Before it goes live
+
+- The key that Cloudflare uses to build the site needs one more permission, "D1 Edit", to create the database. Its default key can't. Nothing else has to be set up by hand.
+- If the database is missing or full, `/stats/` says so and the rest of the site is unaffected.
+
+### Known limits
+
+- With only totals stored, a fake recap can't be found and removed later. The limits above keep the damage small, and a whole year can be reset.
+- Without accounts or cookies, the same person can send twice.
