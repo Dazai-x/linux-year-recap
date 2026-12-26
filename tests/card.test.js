@@ -34,7 +34,7 @@ test('everything stays inside the screen, on every page, in every window, shape 
   const day = (i, h) => 1767225600 + i * 86400 + h * 3600;
   const long = Array.from({ length: 5 }, (_, i) => `: ${day(i, i)}:0;${'x'.repeat(23)}${'abcde'[i]}\n`.repeat(4 + i)).join('')
     + ['nmap', 'vim', 'nano', 'emacs', 'git', 'gti', 'dokcer', 'docker', 'chattr', 'pacman', 'man'].map((c, i) => `: ${day(i, i * 2)}:0;sudo ${c}\n`.repeat(c === 'gti' || c === 'dokcer' ? 1 : 9)).join('');
-  const who = { user: 'a'.repeat(20), shells: ['powershell', 'bash', 'fish'], wsl: true, period: 'all' };
+  const who = { user: 'a'.repeat(20), shells: ['powershell', 'bash', 'fish'], wm: 'W'.repeat(20), wsl: true, period: 'all' };
   let checked = 0;
   for (const page of Object.keys(PAGES)) for (const frame of Object.keys(FRAMES)) for (const shape of Object.keys(SHAPES)) for (const font of Object.keys(FONTS)) {
     for (const [ids, text] of [[['windows_11', 'endeavouros', 'cachyos'], long], [['manjaro'], 'ls\ngit x']]) {
@@ -144,6 +144,16 @@ test('every logo has colours in every mode', () => {
       assert.equal(p.glows.length, 3);
     }
   }
+});
+
+test('the window manager has its own line, and only when there is one', () => {
+  const who = { user: 'tux', shells: ['zsh'], period: 'recent' };
+  for (const page of ['overview', 'neofetch', 'clock']) {
+    assert.match(drawn(scene({ page, who: { ...who, wm: 'Hyprland' } })), /Shell: \nzsh\nWM: \nHyprland\n/, page);
+    for (const wm of [undefined, '', '   ']) assert.doesNotMatch(drawn(scene({ page, who: { ...who, wm } })), /WM/, page);
+  }
+  const odd = drawn(scene({ who: { ...who, wm: '<b>x</b>\u202e\n漢字 my own very long window manager' } }));
+  assert.match(odd, /WM: \n<b>x<\/b>  ?my own very?.*\n/, 'odd characters go, and it stays short');
 });
 
 test('text can be read in every colour scheme', () => {

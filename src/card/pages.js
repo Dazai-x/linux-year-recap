@@ -8,6 +8,8 @@ import { clockText, dayText } from '../core/time.js';
 export const fmt = (n) => n.toLocaleString('en-US');
 const plural = (n, one) => `${fmt(n)} ${one}${n === 1 ? '' : 's'}`;
 const kv = (key, ...value) => ({ h: 1, runs: [[`${key}: `, 'accent', true], ...value] });
+// Not bold like the other names: bold closes the gaps in a pixel W and M.
+const wm = (name) => ({ h: 1, runs: [['WM: ', 'accent'], [name, 'text']] });
 const BLOCKS = { h: 0.95, blocks: 'blocks' };
 
 function names({ user, period, title }) {
@@ -24,6 +26,7 @@ function head(x) {
     ...names(x),
     kv(windows ? 'System' : 'Distro', [x.systems, 'text']),
     kv('Shell', [x.shells, 'text']),
+    ...(x.wm ? [wm(x.wm)] : []),
     kv('Commands', [fmt(stats.total), 'text']),
   ];
   if (stats.time) rows.push(kv('Uptime', [plural(stats.time.activeDays, 'active day'), 'text']));
@@ -89,6 +92,7 @@ function neofetch(x) {
   if (stats.time) rows.push(kv('Uptime', [plural(stats.time.activeDays, 'day'), 'text']));
   if (packages.length) rows.push(kv('Packages', [packages.map(([name, n]) => `${fmt(n)} (${name})`).join(', '), 'text']));
   rows.push(kv('Shell', [x.shells, 'text']));
+  if (x.wm) rows.push(wm(x.wm));
   if (editor) rows.push(kv('Editor', [editor.name, 'text']));
   rows.push(kv('Terminal', [x.terminal, 'text']));
   if (stats.top[0]) rows.push(kv('CPU', [speed(stats.top[0]), 'text']));

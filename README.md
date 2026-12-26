@@ -26,7 +26,8 @@ The statistics page at `/stats/` shows what everyone's terminals look like toget
 ## What it does
 
 - **Pages:** overview, clock, skills, trophies, neofetch, boot log, and versus a friend
-- **Looks:** 34 system logos that merge, eight windows, four shapes, seven colour schemes, optional cracks, and a pentester edition that unlocks when the right tools show up
+- **Looks:** 35 system logos that merge, eight windows, four shapes, seven colour schemes, optional cracks, and a pentester edition that unlocks when the right tools show up
+- **Window manager:** guessed from commands such as `hyprctl` or `swaymsg`, picked from a list, or typed by hand. It stays on the card and is not part of the shared statistics
 - **Exports:** PNG as a card, X post, story or wallpaper, and a GIF that types the command, for one page or a tour of all of them
 - **Friends:** a link that holds your numbers after the `#`, which browsers never send to a server, and a README badge as a plain SVG file
 - **State of the Terminal:** a public page with everyone's distros, shells, commands and the editor war
@@ -67,6 +68,7 @@ Every card shows the address of the site it was made on. To print another one, s
 | `src/core/secrets.js` | Finds passwords and tokens, masks them, and writes the commands that remove them |
 | `src/core/stats.js`, `time.js`, `typos.js`, `awards.js` | The numbers |
 | `src/core/persona.js`, `roasts.js` | Titles and roasts |
+| `src/core/wm.js` | Window managers, and the guess |
 | `src/core/merge.js` | Merges logos: split, slices, glitch, fill |
 | `src/core/share.js` | What may be shared: the lists, the rounding and the checks, for the page and the server |
 | `src/stats.js`, `stats/index.html` | The statistics page |
@@ -88,7 +90,7 @@ Every card shows the address of the site it was made on. To print another one, s
 
 **Several histories.** Load your WSL and PowerShell files one after another and they share a card. PowerShell saves no dates, so its commands join the year you picked unless you turn that off.
 
-**Add a distro.** Add a line to `DISTROS` in `scripts/build-logos.mjs`, then run `npm run logos`.
+**Add a distro.** Add a line to `DISTROS` in `scripts/build-logos.mjs`, then run `npm run logos`. Add it to `DISTROS` in `src/core/share.js` too, so it can be counted in the statistics.
 
 **Add a roast, a title or an achievement.** They are plain lists in `src/core/roasts.js`, `persona.js` and `awards.js`.
 

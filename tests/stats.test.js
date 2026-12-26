@@ -6,6 +6,7 @@ import { cleanTitle, earnedTitles, TITLES } from '../src/core/persona.js';
 import { roasts } from '../src/core/roasts.js';
 import { KNOWN } from '../src/core/known.js';
 import { computeStats, defaultYear, guessDistro, isShowable, listYears } from '../src/core/stats.js';
+import { cleanWm, guessWm, WMS } from '../src/core/wm.js';
 
 const at = (y, m = 5, d = 1) => new Date(y, m, d, 12).getTime() / 1000;
 const make = (counts, t = null) => Object.entries(counts).flatMap(([n, c]) => Array.from({ length: c }, () => ({ n, t, s: false })));
@@ -137,5 +138,27 @@ test('the demo goes through the real parser', () => {
     assert.ok(s.total > 10000 && s.time.activeDays > 200);
     assert.equal(s.ofTheYear.name, 'nmap');
     assert.equal(earnedTitles(s, { linux: 2 })[0].title, 'Packet Whisperer');
+  }
+});
+
+test('the window manager is guessed from its own commands, then from the system', () => {
+  const guess = (counts, systems = ['arch'], hidden = []) => guessWm(computeStats(make(counts), { hidden: new Set(hidden) }), systems);
+  assert.equal(guess({ git: 90, hyprctl: 3 }), 'Hyprland');
+  assert.equal(guess({ swaymsg: 9, 'i3-msg': 2 }), 'Sway', 'the one used most');
+  assert.equal(guess({ git: 90, gsettings: 5 }), null, 'no guess is better than a wrong one');
+  assert.equal(guess({ git: 90 }, ['arch', 'xubuntu']), 'Xfwm4');
+  assert.equal(guess({ bspc: 4 }, ['omarchy']), 'bspwm', 'what was typed beats what is usual');
+  assert.equal(guess({ git: 9, hyprctl: 3 }, ['arch'], ['hyprctl']), null, 'a hidden command gives nothing away');
+  const names = Object.values(WMS).flat();
+  assert.equal(new Set(names).size, names.length);
+  for (const name of names) assert.equal(cleanWm(name), name);
+});
+
+test('every guess is in the list', () => {
+  const known = new Set(Object.values(WMS).flat());
+  const all = { count: () => 0 };
+  for (const id of ['omarchy', 'xubuntu', 'elementary']) assert.ok(known.has(guessWm(all, [id])), id);
+  for (const word of ['hyprctl', 'swaymsg', 'niri', 'i3-msg', 'bspc', 'dwm', 'awesome-client', 'qtile', 'xmonad', 'herbstclient', 'riverctl', 'leftwm', 'plasmashell', 'gnome-shell', 'xfwm4', 'cinnamon', 'marco', 'openbox', 'fluxbox', 'icewm', 'labwc', 'wayfire', 'glazewm', 'komorebic', 'aerospace', 'yabai']) {
+    assert.ok(known.has(guessWm({ count: (list) => Number(list.includes(word)) })), word);
   }
 });

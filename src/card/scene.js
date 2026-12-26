@@ -5,6 +5,7 @@ import { FRAMES, geometry } from './frames.js';
 import { commandFor, fmt, PAGES } from './pages.js';
 import { makePalette } from './palette.js';
 import { SHELLS } from '../core/share.js';
+import { cleanWm } from '../core/wm.js';
 
 // adv: character width / font size. size: font size / row height.
 export const FONTS = {
@@ -60,7 +61,7 @@ function promptFor(user, logo, shells, root) {
  * @param o.logos     the logos in it
  * @param {string} o.title
  * @param {string|null} o.roast
- * @param {{user: string, shells: string[], wsl?: boolean, period: number|'recent'|'all'}} o.who
+ * @param {{user: string, shells: string[], wm?: string, wsl?: boolean, period: number|'recent'|'all'}} o.who
  *   period: a year, 'recent' when the history has no timestamps, or 'all' years.
  * @param o.duel      {mine, friend, mySystems, friendSystems}, for the versus page
  * @param {string} o.link    the site's address, printed small in the corner
@@ -92,6 +93,7 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
     stats, awards, title, user, period, tools, ...duel,
     systems: duel?.mySystems ?? systemNames(logos, who.wsl),
     shells: who.shells.map((s) => SHELLS[s]).join(' + '),
+    wm: cleanWm(who.wm ?? '').trim(),
     windows: logos.some((l) => l.os === 'windows'),
     windowsShell: who.shells.every((s) => s === 'powershell' || s === 'cmd'),
     terminal: FRAMES[frame].name,
