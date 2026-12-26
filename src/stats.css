@@ -1,6 +1,6 @@
 /* The statistics page. The windows, buttons and fonts come from style.css. */
 body { background: #2b3157 conic-gradient(#262b4d 25%, transparent 0 50%, #262b4d 0 75%, transparent 0) 0 0 / 12px 12px; }
-main.scroll { display: grid; grid-template: none / repeat(3, minmax(0, 1fr)); gap: 36px 33px; padding: clamp(24px, 5vh, 54px) max(clamp(15px, 3vw, 42px), (100vw - 1420px) / 2) 40px; overflow-x: clip; }
+main.scroll { display: grid; grid-template: none / repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 36px 33px; padding: clamp(24px, 5vh, 54px) max(clamp(15px, 3vw, 42px), (100vw - 1420px) / 2) 40px; overflow-x: clip; }
 .col { display: grid; gap: 33px; align-content: start; }
 .logo { align-content: center; gap: 15px; }
 .logo p { max-width: 46ch; margin: 0; }
@@ -58,7 +58,7 @@ td.bar { width: auto; }
   main.scroll { grid-template-columns: minmax(0, 1fr); gap: 30px; }
   .col { display: contents; }
   .scroll #shells { order: 1; } .scroll #used { order: 2; } .scroll #editors { order: 3; } .scroll #about { order: 4; } footer { order: 5; }
-  .screen { min-height: 0; margin: 21px; padding: 18px; font-size: 24px; }
+  .screen { min-height: auto; margin: 21px; padding: 18px; font-size: 24px; }
   .screen strong { font-size: 45px; }
   .places { gap: 9px; }
 }

@@ -148,11 +148,12 @@ function showProblem() {
   $('retry').hidden = false;
 }
 
-async function load() {
+/** @param {RequestCache} cache  'reload' skips the copy the browser keeps for a minute */
+async function load(cache = 'default') {
   $('retry').hidden = true;
   $('screen').textContent = 'Counting...';
   try {
-    const answer = await fetch('/api/stats', { credentials: 'omit' });
+    const answer = await fetch('/api/stats', { credentials: 'omit', cache });
     const body = await answer.json();
     if (!answer.ok || !isCount(body.year)) throw new Error();
     $('year').textContent = `--year ${body.year}`;
@@ -188,7 +189,7 @@ async function send() {
     if (!answer.ok || !body.ok) throw new Error(body.error);
     $('join').hidden = true;
     $('sent').textContent = 'Added. Thank you! The page changes after every fifth recap, so it may take a moment to show.';
-    if (!page) load(); // one more place is taken
+    if (!page) load('reload'); // one more place is taken
   } catch (error) {
     $('sent').textContent = `${PROBLEMS[error.message] ?? "The server couldn't be reached. Try again later."} Nothing was added.`;
     $('sent').className = 'status bad';
@@ -207,7 +208,7 @@ if (mine) {
 $('agree').checked = false; // some browsers remember a tick after a reload
 $('agree').addEventListener('change', () => { $('send').disabled = !$('agree').checked; });
 $('send').addEventListener('click', send);
-$('retry').addEventListener('click', load);
+$('retry').addEventListener('click', () => load('reload'));
 choices('measure', [['people', 'By people'], ['uses', 'By use']], (v) => { measure = v; drawCommands(); });
 check('measure', measure);
 for (const [id, picture] of Object.entries({ mine: 'friends', about: 'file', distros: 'systems', shells: 'commands', used: 'content', editors: 'trophy' })) dressWindow($(id), picture);
