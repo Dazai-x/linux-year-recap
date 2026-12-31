@@ -27,6 +27,22 @@ function layer(cache, name, w, h) {
   return c;
 }
 
+/**
+ * Shrinks a picture by halves. Some browsers look at only four pixels for each
+ * one they draw, so in one big step they miss most of a line of text, and its
+ * glow comes out in patches.
+ */
+function shrink(cache, name, pic, w, h) {
+  for (let i = 1; pic.width > w * 2 + 1; i++) {
+    const half = layer(cache, `${name}-${i}`, Math.ceil(pic.width / 2), Math.ceil(pic.height / 2));
+    half.getContext('2d').drawImage(pic, 0, 0, half.width, half.height);
+    pic = half;
+  }
+  const small = layer(cache, name, w, h);
+  small.getContext('2d').drawImage(pic, 0, 0, w, h);
+  return small;
+}
+
 // Block characters are drawn as shapes, like a terminal does. Fonts leave gaps.
 const QUADRANTS = { '▘': 1, '▝': 2, '▀': 3, '▖': 4, '▌': 5, '▞': 6, '▛': 7, '▗': 8, '▚': 9, '▐': 10, '▜': 11, '▄': 12, '▙': 13, '▟': 14, '█': 15 };
 const SHADES = { '░': 0.3, '▒': 0.55, '▓': 0.8 };
@@ -45,10 +61,11 @@ function drawCell(g, c, x, y, w, h) {
   const bits = QUADRANTS[c] ?? (SHADES[c] ? 15 : 0);
   if (!bits) return false;
   const e = 0.35; // overlap, so neighbours join without hairlines
-  if (SHADES[c]) g.globalAlpha *= SHADES[c];
+  const alpha = g.globalAlpha; // to put back as it was: Firefox rounds it, so dividing again would end up above 1, which it ignores
+  g.globalAlpha = alpha * (SHADES[c] ?? 1);
   if (bits === 15) g.fillRect(x, y, w + e, h + e);
   else for (let q = 0; q < 4; q++) if (bits & (1 << q)) g.fillRect(x + (q % 2) * (w / 2), y + (q >> 1) * (h / 2), w / 2 + e, h / 2 + e);
-  if (SHADES[c]) g.globalAlpha /= SHADES[c];
+  g.globalAlpha = alpha;
   return true;
 }
 
@@ -58,19 +75,24 @@ function drawOps(g, scene, t, caret) {
     const done = op.dur ? Math.min(1, (t - op.at) / op.dur) : 1;
     g.fillStyle = op.color ?? '#fff';
     if (op.kind === 'text') {
-      const vt = scene.font.family === 'VT323'; // has one weight, and browsers fake bold badly
-      const { put } = pen(g, op.light ? 'light' : vt ? 'vt323' : op.bold ? 'bold' : 'regular', op.size);
+      const [plain, bold = plain] = op.light ? ['light'] : scene.font.faces;
+      const { put, width } = pen(g, op.bold ? bold : plain, op.size);
       const str = op.str.slice(0, Math.ceil(op.str.length * done));
       g.save();
       g.translate(op.x, op.y);
       g.scale(1, op.stretch);
-      // One character per cell: a real terminal grid, and no ligatures. A little
-      // room around it, so only letters that don't belong here get squeezed.
-      const room = op.adv * 1.15;
-      for (let i = 0; i < str.length; i++) {
-        if (str[i] === ' ') continue;
-        put(str[i], i * op.adv, 0, room);
-        if (op.bold && vt) put(str[i], i * op.adv + 0.6, 0, room);
+      if (scene.font.cols && !op.light) { // letters of any width, so whole words, as wide as planned
+        g.scale(op.w / width(op.str), 1);
+        put(str, 0, 0);
+      } else {
+        // One character per cell: a real terminal grid, and no ligatures. A little
+        // room around it, so only letters that don't belong here get squeezed.
+        const room = op.adv * 1.15;
+        for (let i = 0; i < str.length; i++) {
+          if (str[i] === ' ') continue;
+          put(str[i], i * op.adv, 0, room);
+          if (op.bold && bold === plain) put(str[i], i * op.adv + 0.6, 0, room);
+        }
       }
       g.restore();
     } else if (op.kind === 'cells') {
@@ -80,8 +102,9 @@ function drawOps(g, scene, t, caret) {
         if (!drawCell(g, c, x, op.y, op.cw, op.ch)) put(c, x, op.y + op.ch * 0.76, op.cw * 1.15);
       }
     } else if (op.kind === 'caret') {
-      const typed = Math.max(0, Math.min(op.chars, Math.ceil((op.chars * (t - op.from)) / op.dur)));
-      if (caret || typed) g.fillRect(op.x + typed * op.step, op.y, op.w, op.h);
+      const chars = op.stops.length - 1;
+      const typed = Math.max(0, Math.min(chars, Math.ceil((chars * (t - op.from)) / op.dur)));
+      if (caret || typed) g.fillRect(op.x + op.stops[typed], op.y, op.w, op.h);
     } else if (op.kind === 'rect') {
       g.fillRect(op.x, op.y, op.w, op.h);
     } else if (op.kind === 'bar') {
@@ -246,17 +269,13 @@ export class CardRenderer {
     }
     pg.fillRect(0, 0, pw, ph);
     pg.globalCompositeOperation = 'lighter';
-    let from = text;
+    pg.imageSmoothingQuality = 'high';
+    let small = text;
     [[4, 0.36], [9, 0.5], [22, 0.6]].forEach(([div, alpha]) => {
       // Shrinking and stretching is a cheap blur that works in every browser.
-      const small = layer(cache, `bloom${div}`, Math.max(1, Math.round(pw / div)), Math.max(1, Math.round(ph / div)));
-      const sg = small.getContext('2d');
-      sg.imageSmoothingQuality = 'high';
-      sg.drawImage(from, 0, 0, small.width, small.height);
+      small = shrink(cache, `bloom${div}`, small, Math.max(1, Math.round(pw / div)), Math.max(1, Math.round(ph / div)));
       pg.globalAlpha = Math.min(1, alpha * fx.glow * flicker);
-      pg.imageSmoothingQuality = 'high';
       pg.drawImage(small, 0, 0, pw, ph);
-      from = small;
     });
     pg.globalCompositeOperation = 'source-over';
     pg.globalAlpha = flicker;

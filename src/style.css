@@ -4,6 +4,10 @@
 @font-face { font-family: 'JetBrains Mono'; src: url(./fonts/jetbrains-mono-LightItalic.woff2) format('woff2'); font-weight: 300; font-style: italic; font-display: swap; }
 @font-face { font-family: VT323; src: url(./fonts/vt323.woff2) format('woff2'); font-display: swap; }
 @font-face { font-family: 'Jersey 10'; src: url(./fonts/jersey10.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'IBM 3270'; src: url(./fonts/ibm3270.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Departure Mono'; src: url(./fonts/departure-mono.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: 'Courier Prime'; src: url(./fonts/courier-prime-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Courier Prime'; src: url(./fonts/courier-prime-Bold.woff2) format('woff2'); font-weight: 700; font-display: swap; }
 
 /* Everything here is built from the same 3px square as the room outside.
    --light follows the first system on the card, --spot is the same colour made
@@ -154,10 +158,14 @@ input[type=checkbox]:checked::before { left: 30px; box-shadow: -3px 0 var(--k), 
 .seg label:has(:checked) { background: var(--tone); box-shadow: var(--edge), var(--down); padding: 5px 10px 1px; }
 .seg label > i { display: block; border: 3px solid; margin-bottom: 5px; }
 #shape label { padding-block: 8px 6px; align-content: end; }
-#colors { display: grid; grid-template-columns: repeat(4, 1fr); }
-#colors legend { grid-column: 1 / -1; margin-bottom: 3px; }
+#colors, #font { display: grid; grid-template-columns: repeat(4, 1fr); }
+#colors legend, #font legend { grid-column: 1 / -1; margin-bottom: 3px; }
 #colors label { min-width: 0; padding: 9px 2px 5px; font-size: 21px; align-content: end; }
 #colors label > i { width: 48px; height: 15px; border: 0; box-shadow: var(--edge); margin: 0 0 9px; background: var(--swatch); }
+#font { grid-template-columns: repeat(3, 1fr); }
+#font label { min-width: 0; padding: 9px 6px 5px; font-size: 20px; }
+#font label:has(:checked) { padding-block: 11px 3px; }
+#font .icon { aspect-ratio: 120 / 34; margin-bottom: 9px; }
 legend i, .check i { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; margin-right: 9px; background: var(--k); color: var(--paper); font: 400 22px/1 'Jersey 10', monospace; }
 .check:has(i) { justify-content: flex-start; }
 .check i { margin-right: -5px; }
@@ -196,10 +204,13 @@ legend i, .check i { flex: none; display: inline-grid; place-items: center; widt
 .tiles button[aria-pressed=true] > span:last-child, .picks label:has(:checked) > span:last-child { margin-top: 5px; padding: 1px 6px 3px; background: var(--k); color: var(--paper); }
 .tiles button:disabled, .picks label:has(:disabled) { opacity: .32; }
 .tiles button[data-n]:not([data-n=''])::after { content: attr(data-n); position: absolute; z-index: 2; top: -4px; left: -4px; width: 24px; line-height: 24px; background: var(--k); color: #fff; font-size: 23px; }
-/* When the browser uses the visitor's font instead of ours: at the size of ours, and names may break. */
-.own-font * { font-size-adjust: .44 !important; }
-.own-font :is(.tiles button, .picks label) > span:last-child { max-width: calc(100% + 8px); font-size: .74em; line-height: 1.15; overflow-wrap: anywhere; }
-.own-font nav span { font-size: .8em; }
+/* When the browser uses the visitor's font instead of ours: text at the size of ours, and labels as narrow as ours. If a name is still too long, it may break. */
+.own-font * { font-size-adjust: var(--adjust, .44) !important; }
+.own-font :is(h1, h2, h3, legend, button, .button, label, .field, nav, summary, text) { --adjust: var(--label); }
+.own-font :is(select, input, textarea) { --adjust: initial; }
+.own-font :is(.tiles, .wms) { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+/* A long name stays whole, like in our font: it may reach into the gap beside it, but is never cut in two. */
+.own-font :is(.tiles button, .picks label) > span:last-child { line-height: 1.15; }
 /* The window managers: closed until you want to change it */
 #wmBox > summary { min-height: 44px; }
 #wmBox > summary::before { order: 3; }
@@ -341,6 +352,7 @@ progress::-moz-progress-bar { background: var(--light); }
   .seg label { padding-inline: 5px; }
   #colors label { font-size: 18px; }
   #colors label > i { width: 38px; }
+  #font { grid-template-columns: 1fr 1fr; }
   .picks { gap: 14px 12px; }
   .frames label, .pages label { font-size: 18px; }
   .scene { gap: 12px; }

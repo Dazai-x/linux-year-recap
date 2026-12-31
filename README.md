@@ -37,7 +37,7 @@ The cards show made-up demo data.
 ## What you can do
 
 - Merge up to three of 36 system logos into one
-- Choose from eight windows, seven colour schemes and four shapes
+- Choose from eight windows, seven colour schemes, four shapes and six fonts, your own among them
 - Get a title, achievements and a roast, or switch the roast off
 - Compare your year with a friend's
 - See what everyone's terminals look like, and add your numbers only if you want to
@@ -56,7 +56,7 @@ npm run dev
 
 ## Credits
 
-Logos come from [fastfetch](https://github.com/fastfetch-cli/fastfetch) (MIT). Fonts are JetBrains Mono, VT323, Jersey 10 and Archivo (OFL). The colour schemes are [Catppuccin](https://catppuccin.com), [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com) and [Gruvbox](https://github.com/morhetz/gruvbox). Full licence texts are in [licenses.txt](public/licenses.txt).
+Logos come from [fastfetch](https://github.com/fastfetch-cli/fastfetch) (MIT). Fonts are JetBrains Mono, VT323, Jersey 10, Archivo, Courier Prime and Departure Mono (OFL), and IBM 3270 (BSD). The colour schemes are [Catppuccin](https://catppuccin.com), [Dracula](https://draculatheme.com), [Nord](https://www.nordtheme.com) and [Gruvbox](https://github.com/morhetz/gruvbox). Full licence texts are in [licenses.txt](public/licenses.txt).
 
 Not affiliated with any distro or with Microsoft. Names and logos belong to their owners.
 

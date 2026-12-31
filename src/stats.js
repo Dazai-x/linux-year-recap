@@ -4,7 +4,7 @@
 import data from './data/logos.json';
 import { makePalette } from './card/palette.js';
 import { drawIcon } from './card/render.js';
-import { findLost } from './card/type.js';
+import { fitMenus } from './card/type.js';
 import { mergeLogos } from './core/merge.js';
 import { COMMANDS, DISTROS, EDITORS, fromHash, SHELLS } from './core/share.js';
 import { $, check, choices, fmt, make } from './ui/dom.js';
@@ -214,4 +214,4 @@ choices('measure', [['people', 'By people'], ['uses', 'By use']], (v) => { measu
 check('measure', measure);
 for (const [id, picture] of Object.entries({ mine: 'friends', about: 'file', distros: 'systems', shells: 'commands', used: 'content', editors: 'trophy' })) dressWindow($(id), picture);
 load();
-findLost(['vt323', 'jersey']);
+fitMenus();
