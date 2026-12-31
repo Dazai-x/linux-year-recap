@@ -3,7 +3,7 @@ import { FRAMES, offSwitches, SHAPES } from './card/frames.js';
 import { PAGES } from './card/pages.js';
 import { accentOf, COLORS, inkFor, makePalette } from './card/palette.js';
 import { CardRenderer, drawIcon, LIVE } from './card/render.js';
-import { loadType } from './card/type.js';
+import { fitMenus, loadChoice, loadType, ownFont, pen } from './card/type.js';
 import { BLINK, caretAt } from './card/gif.js';
 import { buildScene, cleanUser, FONTS, SHELLS, systemNames } from './card/scene.js';
 import { judge, toolkit } from './core/awards.js';
@@ -67,6 +67,7 @@ const state = {
   effects: null,
 };
 const touched = new Set(); // choices the user made, so a new file doesn't undo them
+let usual; // the font every window starts with. undefined means each has its own
 
 const renderer = new CardRenderer($('card'));
 const PAPER = '#f6eeda';
@@ -124,7 +125,7 @@ function sceneFor(more = {}) {
     who: { user: state.user, shells: state.shells, wm: now.wm, wsl: state.wsl, period: now.period },
     tools: state.edition ? now.tools : null, link: SITE,
     colors: state.colors, frame: state.frame, shape: state.shape, fisheye: state.glass === 'fisheye', wear: state.condition,
-    font: state.font ?? undefined, effects: state.effects ?? undefined,
+    font: state.font ?? usual, effects: state.effects ?? undefined,
     ...both, ...more,
   });
 }
@@ -269,6 +270,7 @@ function update({ replay = false } = {}) {
     room.setColor(lastLook);
     document.body.style.setProperty('--light', lastLook);
     document.body.style.setProperty('--spot', inkFor(lastLook, PAPER));
+    drawSamples();
   }
   showSwitch();
   room.redraw();
@@ -314,13 +316,13 @@ function drawThumbs() {
   const dpr = Math.min(2, Math.max(1.5, devicePixelRatio || 1));
   const jobs = [
     ...Object.keys(FRAMES).map((frame) => () => {
-      const small = sceneFor({ frame, font: undefined, effects: undefined, shape: '4:3', size: FRAMES[frame].crt ? [800, 600] : [520, 390] });
+      const small = sceneFor({ frame, font: usual, effects: undefined, shape: '4:3', size: FRAMES[frame].crt ? [800, 600] : [520, 390] });
       small.brand = 'Recap'; // the full name would run into the window buttons
       thumbs.draw(small, { width: 130 * dpr });
       return [radio('frame', frame), 0, 0, thumbs.canvas.width, thumbs.canvas.height];
     }),
     ...Object.keys(PAGES).filter((page) => page !== 'versus' || state.friend).map((page) => () => {
-      const small = sceneFor({ page, frame: 'plasma', font: 'jetbrains', effects: false, shape: '4:3', size: [860, 720], roast: null });
+      const small = sceneFor({ page, frame: 'plasma', font: usual ?? 'jetbrains', effects: false, shape: '4:3', size: [860, 720], roast: null });
       const k = (170 * dpr) / small.geo.w;
       thumbs.draw(small, { width: 170 * dpr });
       return [radio('page', page), ...small.geo.screen.map((v) => Math.round(v * k))]; // only what is on the screen
@@ -344,6 +346,23 @@ function drawThumbs() {
     thumbTimer = setTimeout(next);
   };
   thumbTimer = setTimeout(next, 260);
+}
+
+/** A few letters in each font, as large as on the card. */
+function drawSamples() {
+  const [w, h, row, text] = [120, 34, 27, '~$ recap'];
+  const dpr = Math.min(2, Math.max(1.5, devicePixelRatio || 1));
+  for (const [id, font] of Object.entries(FONTS)) {
+    const to = radio('font', id).parentElement.querySelector('canvas');
+    to.width = w * dpr;
+    to.height = h * dpr;
+    const g = to.getContext('2d');
+    g.scale(dpr, dpr);
+    g.fillStyle = scene.pal.accent;
+    const { put, width } = pen(g, font.faces[0], row * font.size);
+    const wide = Math.min(w - 8, width(text));
+    put(text, (w - wide) / 2, (h - row) / 2 + row * font.drop, wide);
+  }
 }
 
 // --- Controls --------------------------------------------------------------
@@ -425,7 +444,7 @@ function drawControls() {
   const frame = FRAMES[state.frame];
   $('glass').hidden = $('condition').hidden = !frame.crt;
   $('effects').checked = state.effects ?? frame.effects;
-  check('font', state.font ?? frame.font);
+  check('font', state.font ?? usual ?? frame.font);
   drawDiagram($('figure'), { ratio: scene.geo.w / scene.geo.h, shape: state.shape, crt: Boolean(frame.crt), fisheye: state.glass === 'fisheye', condition: state.condition, effects: state.effects ?? frame.effects });
   for (const id of Object.keys(COLORS)) {
     const c = makePalette(id, systems()).blocks;
@@ -773,7 +792,7 @@ choices('shape', Object.keys(SHAPES).map((s) => [s, s]), (v) => choose('shape', 
 choices('condition', [['none', 'Normal'], ['aged', 'Old'], ['cracked', 'Cracked']], (v) => choose('condition', v));
 choices('glass', [['fisheye', 'Fish-eye'], ['flat', 'Flat']], (v) => choose('glass', v));
 choices('colors', Object.entries(COLORS), (v) => choose('colors', v), () => [document.createElement('i')]);
-choices('font', Object.entries(FONTS).map(([id, f]) => [id, f.family]), (v) => choose('font', v));
+choices('font', Object.entries(FONTS).map(([id, f]) => [id, f.family]), (v) => choose('font', v), canvasPicture);
 const spider = new Spider($('spider'), still, () => {
   const stage = $('spider').getBoundingClientRect();
   const floor = $('replay').getBoundingClientRect().top - stage.y - 8;
@@ -882,8 +901,11 @@ async function goOffline() {
   }
 }
 
+fitMenus();
 // The card is a canvas, so its fonts must be ready before the first frame.
-await loadType();
+const wantsOwn = await loadType();
+Object.assign(FONTS.own, ownFont());
+if (wantsOwn && FONTS.own.cols) usual = 'own';
 startOver();
 if (location.hash.startsWith('#vs')) openLink();
 else intro.open();
@@ -891,3 +913,7 @@ followScroll();
 setTimeout(misbehave, 9000);
 new ResizeObserver(() => { if (started === null) paint(); room.redraw(); }).observe($('card'));
 goOffline();
+// The first card is never in one of these, so they can come after it.
+await loadChoice();
+drawSamples();
+if (state.font) update();

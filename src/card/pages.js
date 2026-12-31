@@ -1,6 +1,7 @@
 // What the card prints. Each page is a head, which sits beside the logo, and a
 // list, which gets the full width under it. Rows are plain data; scene.js knows
-// how to place them. h is a row's height.
+// how to place them. h is a row's height. A run is [text, colour, bold, column]:
+// column lists the texts it lines up with in other rows.
 import { isDesktop } from '../core/wm.js';
 import { bootLog, editorWar, skillRadar } from '../core/awards.js';
 import { GROUPS } from '../core/known.js';
@@ -16,7 +17,7 @@ const BLOCKS = { h: 0.95, blocks: 'blocks' };
 function names({ user, period, title }) {
   return [
     { h: 1, runs: [[user, 'accent', true], ['@', 'text'], [period.name, 'accent', true]] },
-    { h: 0.5, rule: user.length + 1 + period.name.length },
+    { h: 0.5, rule: `${user}@${period.name}` },
     { h: 2.1, big: title },
   ];
 }
@@ -70,7 +71,7 @@ function trophies(x) {
   const list = [{ h: 1.15, runs: [['Rarity: ', 'accent', true], [awards.rank, `tier${awards.level}`, true], [`  ${awards.earned.length} of ${awards.list.length} achievements`, 'dim']] }];
   const best = awards.earned.slice(0, 4);
   const pad = Math.max(0, ...best.map((a) => a.name.length)) + 2;
-  for (const a of best) list.push({ h: 1, runs: [['+ ', `tier${['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(a.tier)}`, true], [a.name.padEnd(pad), 'bright'], [a.how, 'dim']] });
+  for (const a of best) list.push({ h: 1, runs: [['+ ', `tier${['common', 'uncommon', 'rare', 'epic', 'legendary'].indexOf(a.tier)}`, true], [a.name.padEnd(pad), 'bright', false, best.map((b) => `${b.name}  `)], [a.how, 'dim']] });
   if (!best.length) list.push({ h: 1, runs: [['No achievements yet. The year is young.', 'text']] });
   if (stats.typos.length) list.push(kv('Typos', ...stats.typos.slice(0, 3).flatMap((t, i) => [[`${i ? '  ' : ''}${t.name}`, 'bright', true], [` x${fmt(t.count)}`, 'dim']])));
   if (stats.rarest) list.push(kv('Rarest command', [stats.rarest.name, 'bright', true], [` x${fmt(stats.rarest.count)}`, 'dim']));
@@ -107,7 +108,7 @@ function boot(x) {
   const badge = { ok: ['  OK  ', 'good'], bad: ['FAILED', 'bad'], warn: [' WARN ', 'warn'] };
   return {
     head: [...names(x), kv('Kernel', [`${fmt(stats.total)} commands`, 'text']), kv('Console', [x.shells, 'text'])],
-    list: bootLog(stats, { title, systems }).map(([status, text]) => ({ h: 1, runs: [['[', 'dim'], [...badge[status], true], ['] ', 'dim'], [text, 'text']] })),
+    list: bootLog(stats, { title, systems }).map(([status, text]) => ({ h: 1, runs: [['[', 'dim'], [...badge[status], true, ['FAILED', 'WARN']], ['] ', 'dim'], [text, 'text']] })),
   };
 }
 

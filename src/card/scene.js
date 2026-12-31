@@ -7,10 +7,19 @@ import { makePalette } from './palette.js';
 import { SHELLS } from '../core/share.js';
 import { cleanWm } from '../core/wm.js';
 
-// adv: character width / font size. size: font size / row height.
+// faces: what it is written with, normal and bold. Browsers fake bold badly, so a
+//   font of one weight is written twice.
+// adv: character width / font size. size: font size / row height. drop: from the
+//   top of a row to where letters stand / row height.
 export const FONTS = {
-  vt323: { family: 'VT323', adv: 0.4, size: 1.18, drop: 0.79 },
-  jetbrains: { family: 'JetBrains Mono', adv: 0.6, size: 0.8, drop: 0.76 },
+  vt323: { family: 'VT323', faces: ['vt323'], adv: 0.4, size: 1.18, drop: 0.79 },
+  jetbrains: { family: 'JetBrains Mono', faces: ['regular', 'bold'], adv: 0.6, size: 0.8, drop: 0.76 },
+  ibm3270: { family: 'IBM 3270', faces: ['ibm3270'], adv: 0.54, size: 0.889, drop: 0.709 },
+  departure: { family: 'Departure Mono', faces: ['departure'], adv: 0.636, size: 0.755, drop: 0.739 },
+  courier: { family: 'Courier Prime', faces: ['courier', 'courierBold'], adv: 0.6, size: 0.8, drop: 0.697 },
+  // The visitor's own. ownFont() measures it, and adds `cols`: how many characters
+  // wide a text is. Until then it sits on a grid, like the others.
+  own: { family: 'Your own', faces: ['own', 'ownBold'], adv: 0.5, size: 0.833, drop: 0.765 },
 };
 
 export { SHELLS };
@@ -37,11 +46,11 @@ export function systemNames(logos, wsl) {
   return (logos[0].os === 'windows' ? parts.reverse() : parts).join(' + ');
 }
 
-function wrap(text, width) {
+function wrap(text, width, cols) {
   const lines = [''];
   for (const word of text.split(' ')) {
     const line = lines.at(-1);
-    if (line && line.length + 1 + word.length > width) lines.push(word);
+    if (line && cols(`${line} ${word}`) > width) lines.push(word);
     else lines[lines.length - 1] = line ? `${line} ${word}` : word;
   }
   return lines;
@@ -77,6 +86,7 @@ function promptFor(user, logo, shells, root) {
 export function buildScene({ page = 'overview', stats, awards, merged, logos, title, roast, who, duel, link = '', tools = null, colors = 'distro', frame = 'crt', shape = '4:3', fisheye = true, wear = 'none', effects = FRAMES[frame].effects, font = FRAMES[frame].font, size: design }) {
   const geo = geometry(frame, shape, design);
   const F = FONTS[font];
+  const cols = F.cols ?? ((text) => text.length); // one character, one column
   const pal = makePalette(colors, logos, { pentest: Boolean(tools) });
   if (duel && pal.accents?.[1] && pal.accents[1] !== pal.accent) pal.second = pal.accents[1]; // the friend's own colour
   pal.tiers.forEach((c, i) => { pal[`tier${i}`] = c; });
@@ -106,7 +116,7 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
   const width = x1 - x0;
   const roastLines = (rh) => { // leaves room for the cursor, which may stand in the margin
     const em = rh * F.size * F.adv;
-    return roast ? wrap(roast, Math.floor((width - Math.max(0, em * 1.25 - geo.pad[0] / 2)) / (em * 1.06)) - 2) : [''];
+    return roast ? wrap(roast, Math.floor((width - Math.max(0, em * 1.25 - geo.pad[0] / 2)) / (em * 1.06)) - 2, cols) : [''];
   };
   const PROMPT = 1.35;
   const body = total(head) + (beside ? 0 : 0.3) + total(list);
@@ -121,25 +131,32 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
   // --- Drawing helpers ---
   let clock = 650; // milliseconds; power-on comes first
   const text = (str, x, y, color, { bold = false, at = clock, dur = 0, scale = 1, stretch = 1 } = {}) => {
-    ops.push({ kind: 'text', str, x, y: y + rh * F.drop * stretch, size: size * scale, adv: adv * scale, stretch: stretch / scale, color, bold, at, dur });
-    return x + str.length * adv * scale;
+    const w = cols(str, bold) * adv * scale;
+    ops.push({ kind: 'text', str, x, y: y + rh * F.drop * stretch, w, size: size * scale, adv: adv * scale, stretch: stretch / scale, color, bold, at, dur });
+    return x + w;
   };
-  /** A line of coloured runs, narrowed if it would not fit. */
+  /** A line of coloured runs, narrowed if it would not fit. One that is padded with spaces to fill a column names all that stand in it, so they line up in any font. */
   const runs = (parts, x, y, max, at) => {
-    const length = parts.reduce((n, [str]) => n + str.length, 0);
-    const scale = Math.min(1, max / (length * adv));
-    for (const [str, color, bold] of parts) x = text(str, x, y, pal[color], { bold, at, scale, stretch: scale });
+    const rooms = parts.map(([str, , bold, column = [str]]) => Math.max(...column.map((s) => cols(s, bold))));
+    const scale = Math.min(1, max / (rooms.reduce((n, w) => n + w, 0) * adv));
+    parts.forEach(([str, color, bold, column], i) => {
+      const word = column ? str.trim() : str;
+      const before = str.indexOf(word) / (str.length - word.length || 1); // of its padding, the part on the left
+      text(word, x + (rooms[i] - cols(word, bold)) * before * adv * scale, y, pal[color], { bold, at, scale, stretch: scale });
+      x += rooms[i] * adv * scale;
+    });
     lines.push(parts.map((p) => p[0]).join(''));
   };
 
   // --- The command that prints the card ---
   const prompt = promptFor(user, logos[0], who.shells, Boolean(tools));
   const cmd = commandFor(page, period, duel?.friend);
-  const ps = Math.min(1, width / ((prompt.length + cmd.length) * adv));
+  const ps = Math.min(1, width / ((cols(prompt) + cols(cmd)) * adv));
   const cmdX = text(prompt, x0, y0, pal.dim, { scale: ps, stretch: ps });
   const typing = [clock + 150, clock + 700, clock + 850]; // starts, done, output begins
   text(cmd, cmdX, y0, pal.text, { at: typing[0], dur: typing[1] - typing[0], scale: ps, stretch: ps });
-  ops.push({ kind: 'caret', x: cmdX, y: y0 + rh * 0.06, w: adv * ps * 0.9, h: rh * 0.94 * ps, step: adv * ps, chars: cmd.length, color: pal.text, at: clock, from: typing[0], dur: typing[1] - typing[0], until: typing[2] });
+  const stops = Array.from({ length: cmd.length + 1 }, (_, i) => cols(cmd.slice(0, i)) * adv * ps); // where the cursor is after each letter
+  ops.push({ kind: 'caret', x: cmdX, y: y0 + rh * 0.06, w: adv * ps * 0.9, h: rh * 0.94 * ps, stops, color: pal.text, at: clock, from: typing[0], dur: typing[1] - typing[0], until: typing[2] });
   lines.push(prompt + cmd, '');
   clock = typing[2];
 
@@ -175,9 +192,9 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
 
   /** Six skills as a web, with the scores written at the corners. The editor war sits beside it. */
   const radar = ({ radar: skills, war, h }, x, y, max, at) => {
-    const label = (s) => `${s.name} ${s.score}`;
-    const chars = (...at) => Math.max(...at.map((i) => label(skills[i]).length)) + 0.5;
-    const [left, right] = [chars(4, 5), chars(1, 2)];
+    const wide = (s) => cols(`${s.name} `) + cols(String(s.score), true);
+    const widest = (...at) => Math.max(...at.map((i) => wide(skills[i]))) + 0.5;
+    const [left, right] = [widest(4, 5), widest(1, 2)];
     const wx = x + max * 0.62;
     const r = Math.min(rh * (h - 1.95) * 0.5, max * 0.19);
     // Labels stand left and right of the web, as large as the room allows.
@@ -192,27 +209,26 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
     shape.forEach(([px, py]) => ops.push({ kind: 'poly', points: Array.from({ length: 10 }, (_, i) => [px + Math.cos(i * 0.628) * rh * 0.12, py + Math.sin(i * 0.628) * rh * 0.12]), fill: pal.bright, solid: true, from: [cx, cy], at: at + 150, dur: 600 }));
     skills.forEach((s, i) => {
       const [px, py] = corner(i, 1);
-      const w = label(s).length * adv * small;
+      const w = wide(s) * adv * small;
       const tx = i % 3 === 0 ? px - w / 2 : px > cx ? px + adv * 0.5 : px - w - adv * 0.5;
       const ty = i === 0 ? py - rh * 0.98 : i === 3 ? py + rh * 0.06 : py - rh * 0.46;
       const end = text(`${s.name} `, tx, ty, pal.text, { at: at + 100, scale: small, stretch: small });
       text(String(s.score), end, ty, pal.bright, { bold: true, at: at + 100, scale: small, stretch: small });
     });
-    lines.push(`  Skills: ${skills.map(label).join(', ')}`);
+    lines.push(`  Skills: ${skills.map((s) => `${s.name} ${s.score}`).join(', ')}`);
 
     const room = x + max - wx;
-    const line = (str, dy, color, bold) => { const scale = Math.min(1, room / (str.length * adv)); text(str, wx, y + rh * dy, color, { bold, at: at + 200, scale, stretch: scale }); };
+    const line = (str, dy, color, bold) => { const scale = Math.min(1, room / (cols(str, bold) * adv)); text(str, wx, y + rh * dy, color, { bold, at: at + 200, scale, stretch: scale }); };
     line('Editor war', 0.6, pal.accent, true);
     const best = Math.max(1, war.sides[0].count);
+    const nameW = adv * (Math.max(...war.sides.map((side) => cols(side.name))) + 1);
+    const full = room - nameW - adv * (cols(fmt(best)) + 0.8);
     war.sides.forEach((side, i) => {
       const dy = 1.75 + i * 1.05;
-      const nameW = adv * 6;
-      const num = fmt(side.count);
-      const full = room - nameW - adv * (fmt(best).length + 0.8);
       const w = side.count ? Math.max(adv * 0.35, full * (side.count / best)) : adv * 0.12;
       text(side.name, wx, y + rh * dy, side.count ? pal.text : pal.dim, { at: at + 200 });
       ops.push({ kind: 'bar', x: wx + nameW, y: y + rh * (dy + 0.2), w, h: rh * 0.6, cell: adv, color: side.count ? pal.accent : pal.dim, at: at + 250, dur: 350 });
-      text(num, wx + nameW + w + adv * 0.6, y + rh * dy, side.count ? pal.text : pal.dim, { at: at + 250 });
+      text(fmt(side.count), wx + nameW + w + adv * 0.6, y + rh * dy, side.count ? pal.text : pal.dim, { at: at + 250 });
     });
     line(war.verdict, 5.05, pal.bright);
     lines.push(`  Editor war: ${war.sides.map((s) => `${s.name} ${fmt(s.count)}`).join(', ')}. ${war.verdict}`);
@@ -223,16 +239,16 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
     const mid = x + max / 2;
     const middle = adv * 6.5;
     const most = Math.max(a, b) || 1;
-    const chars = Math.max(show(a).length, show(b).length) + 0.7;
-    const ns = Math.min(1, (max / 2 - middle - adv * 1.5) / (adv * chars)); // huge numbers shrink before the bars vanish
-    const room = max / 2 - middle - adv * chars * ns;
-    const small = Math.min(1, (middle * 2 - adv) / (name.length * adv));
-    text(name, mid - (name.length * adv * small) / 2, y, pal.text, { at, scale: small, stretch: small });
+    const widest = Math.max(cols(show(a)), cols(show(b))) + 0.7;
+    const ns = Math.min(1, (max / 2 - middle - adv * 1.5) / (adv * widest)); // huge numbers shrink before the bars vanish
+    const room = max / 2 - middle - adv * widest * ns;
+    const small = Math.min(1, (middle * 2 - adv) / (cols(name) * adv));
+    text(name, mid - (cols(name) * adv * small) / 2, y, pal.text, { at, scale: small, stretch: small });
     [[a, -1, pal.accent], [b, 1, pal.second]].forEach(([value, side, color]) => {
       const w = Math.max(adv * 0.15, room * (value / most));
       ops.push({ kind: 'bar', x: side < 0 ? mid - middle - w : mid + middle, y: y + rh * 0.2, w, h: rh * 0.6, cell: adv, back: side < 0, color, at, dur: 350 });
       const label = show(value);
-      text(label, side < 0 ? mid - middle - w - adv * (label.length + 0.6) * ns : mid + middle + w + adv * 0.6 * ns, y, value === most && a !== b ? pal.bright : pal.text, { at, scale: ns, stretch: ns });
+      text(label, side < 0 ? mid - middle - w - adv * (cols(label) + 0.6) * ns : mid + middle + w + adv * 0.6 * ns, y, value === most && a !== b ? pal.bright : pal.text, { at, scale: ns, stretch: ns });
     });
     lines.push(`  ${name.padEnd(14)}${show(a)} / ${show(b)}`);
   };
@@ -246,18 +262,20 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
       const at = start + count++ * step * 1.5;
       clock = Math.max(clock, at);
       if (row.runs) runs(row.runs, x, y, max, at);
-      else if (row.rule) ops.push({ kind: 'rect', x, y: y + rh * 0.12, w: Math.min(max, row.rule * adv), h: rh * 0.07, color: pal.dim, at });
+      else if (row.rule) ops.push({ kind: 'rect', x, y: y + rh * 0.12, w: Math.min(max, (typeof row.rule === 'string' ? cols(row.rule, true) : row.rule) * adv), h: rh * 0.07, color: pal.dim, at });
       else if (row.big) {
-        const scale = Math.min(1.9, max / (row.big.length * adv)); // double height, like a VT100
+        const scale = Math.min(1.9, max / (cols(row.big, true) * adv)); // double height, like a VT100
         const stretch = Math.min(1.95, scale * 1.5);
         text(row.big, x, y + (2.05 - stretch) * rh * 0.45, pal.bright, { bold: true, at, scale, stretch });
         lines.push(row.big);
       } else if (row.bar) {
         const { name, count: n, of } = row.bar;
-        const nameW = (Math.max(...of.map((t) => Math.min(15, t.name.length))) + 1) * adv;
-        const numW = (Math.max(...of.map((t) => fmt(t.count).length)) + 0.7) * adv;
+        const short = (name) => (name.length > 15 ? `${name.slice(0, 13)}..` : name);
+        const fit = Math.min(1, 15 / cols(short(name))); // no name takes more than 15 columns
+        const nameW = (Math.max(...of.map((t) => Math.min(15, cols(short(t.name))))) + 1) * adv;
+        const numW = (Math.max(...of.map((t) => cols(fmt(t.count)))) + 0.7) * adv;
         const w = Math.max(adv * 0.5, (max - nameW - numW) * (n / of[0].count));
-        text(name.length > 15 ? `${name.slice(0, 13)}..` : name, x, y, pal.text, { at });
+        text(short(name), x, y, pal.text, { at, scale: fit, stretch: fit });
         ops.push({ kind: 'bar', x: x + nameW, y: y + rh * 0.2, w, h: rh * 0.6, cell: adv, color: pal.accent, at, dur: 350 });
         text(fmt(n), x + nameW + w + adv * 0.7, y, pal.text, { at });
         lines.push(`  ${name.padEnd(18)}${fmt(n)}`);
@@ -272,8 +290,8 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
       } else if (row.versus) {
         const [a, b] = row.versus;
         const mid = x + max / 2;
-        const small = Math.min(1, (max / 2 - adv * 7) / (Math.max(a.length, b.length) * adv));
-        text(a, mid - adv * (a.length * small + 7), y, pal.accent, { bold: true, at, scale: small, stretch: small });
+        const small = Math.min(1, (max / 2 - adv * 7) / (Math.max(cols(a, true), cols(b, true)) * adv));
+        text(a, mid - adv * (cols(a, true) * small + 7), y, pal.accent, { bold: true, at, scale: small, stretch: small });
         text(b, mid + adv * 7, y, pal.second, { bold: true, at, scale: small, stretch: small });
       } else if (row.duel) {
         duelRow(row.duel, x, y, max, at);
@@ -310,7 +328,8 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
 
   if (link) { // light and slanted, like a signature
     const small = Math.min(rh * 0.52, (width * 0.6) / (link.length * 0.6));
-    ops.push({ kind: 'text', light: true, str: link, x: x1 - link.length * small * 0.6, y: y1 - rh * 0.04, size: small, adv: small * 0.6, stretch: 1, color: pal.text, at: clock });
+    const w = link.length * small * 0.6;
+    ops.push({ kind: 'text', light: true, str: link, x: x1 - w, y: y1 - rh * 0.04, w, size: small, adv: small * 0.6, stretch: 1, color: pal.text, at: clock });
     lines.push('', link);
   }
 

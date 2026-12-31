@@ -75,19 +75,24 @@ function drawOps(g, scene, t, caret) {
     const done = op.dur ? Math.min(1, (t - op.at) / op.dur) : 1;
     g.fillStyle = op.color ?? '#fff';
     if (op.kind === 'text') {
-      const vt = scene.font.family === 'VT323'; // has one weight, and browsers fake bold badly
-      const { put } = pen(g, op.light ? 'light' : vt ? 'vt323' : op.bold ? 'bold' : 'regular', op.size);
+      const [plain, bold = plain] = op.light ? ['light'] : scene.font.faces;
+      const { put, width } = pen(g, op.bold ? bold : plain, op.size);
       const str = op.str.slice(0, Math.ceil(op.str.length * done));
       g.save();
       g.translate(op.x, op.y);
       g.scale(1, op.stretch);
-      // One character per cell: a real terminal grid, and no ligatures. A little
-      // room around it, so only letters that don't belong here get squeezed.
-      const room = op.adv * 1.15;
-      for (let i = 0; i < str.length; i++) {
-        if (str[i] === ' ') continue;
-        put(str[i], i * op.adv, 0, room);
-        if (op.bold && vt) put(str[i], i * op.adv + 0.6, 0, room);
+      if (scene.font.cols && !op.light) { // letters of any width, so whole words, as wide as planned
+        g.scale(op.w / width(op.str), 1);
+        put(str, 0, 0);
+      } else {
+        // One character per cell: a real terminal grid, and no ligatures. A little
+        // room around it, so only letters that don't belong here get squeezed.
+        const room = op.adv * 1.15;
+        for (let i = 0; i < str.length; i++) {
+          if (str[i] === ' ') continue;
+          put(str[i], i * op.adv, 0, room);
+          if (op.bold && bold === plain) put(str[i], i * op.adv + 0.6, 0, room);
+        }
       }
       g.restore();
     } else if (op.kind === 'cells') {
@@ -97,8 +102,9 @@ function drawOps(g, scene, t, caret) {
         if (!drawCell(g, c, x, op.y, op.cw, op.ch)) put(c, x, op.y + op.ch * 0.76, op.cw * 1.15);
       }
     } else if (op.kind === 'caret') {
-      const typed = Math.max(0, Math.min(op.chars, Math.ceil((op.chars * (t - op.from)) / op.dur)));
-      if (caret || typed) g.fillRect(op.x + typed * op.step, op.y, op.w, op.h);
+      const chars = op.stops.length - 1;
+      const typed = Math.max(0, Math.min(chars, Math.ceil((chars * (t - op.from)) / op.dur)));
+      if (caret || typed) g.fillRect(op.x + op.stops[typed], op.y, op.w, op.h);
     } else if (op.kind === 'rect') {
       g.fillRect(op.x, op.y, op.w, op.h);
     } else if (op.kind === 'bar') {

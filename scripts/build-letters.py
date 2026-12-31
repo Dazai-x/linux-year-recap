@@ -1,7 +1,7 @@
 """Turns the card's fonts into plain shapes, for browsers that won't use a site's fonts.
 
-Writes src/data/letters.json (the shapes) and src/data/probe.js (a few sizes,
-to tell whether the browser really uses a font). Run it after changing a font:
+Writes src/data/letters.json and letters-more.json (the shapes) and src/data/probe.js
+(a few sizes, to tell whether the browser really uses a font). Run it after changing a font:
   pip install fonttools brotli && python scripts/build-letters.py
 """
 import json
@@ -23,12 +23,17 @@ FACES = {  # name in src/card/type.js: file, weight, letters
     'light': ('jetbrains-mono-LightItalic', None, ASCII),
     'label': ('archivo', 600, ASCII),
     'heavy': ('archivo', 800, ASCII),
-    'jersey': ('jersey10', None, ()),  # only used by the menus, never by the card
+}
+MORE = {  # fonts to choose, in a file of their own: most visitors never need it
+    'ibm3270': ('ibm3270', None, LATIN),
+    'departure': ('departure-mono', None, LATIN),
+    'courier': ('courier-prime-Regular', None, LATIN),
+    'courierBold': ('courier-prime-Bold', None, LATIN),
 }
 PROBE = 'Qgi@&3W'
 
 letters, probe = {}, {}
-for face, (file, weight, wanted) in FACES.items():
+for face, (file, weight, wanted) in {**FACES, **MORE}.items():
     font = TTFont(SRC / 'fonts' / f'{file}.woff2')
     if weight:
         font = instantiateVariableFont(font, {'wght': weight, 'wdth': 100})
@@ -42,8 +47,6 @@ for face, (file, weight, wanted) in FACES.items():
         pen = BoundsPen(glyphs)
         glyphs[names[ord(c)]].draw(pen)
         probe[face].append([width(c), *(round(v * em) for v in pen.bounds)])
-    if not wanted:
-        continue
     shapes = {}
     for code in wanted:
         if code in names:
@@ -52,7 +55,9 @@ for face, (file, weight, wanted) in FACES.items():
             shapes[chr(code)] = [width(chr(code)), pen.getCommands()]
     letters[face] = {'space': width(' '), 'shapes': shapes}
 
-(SRC / 'data' / 'letters.json').write_text(json.dumps(letters, ensure_ascii=False, separators=(',', ':')) + '\n')
+for name, faces in {'letters': FACES, 'letters-more': MORE}.items():
+    shapes = {face: letters[face] for face in faces if face in letters}
+    (SRC / 'data' / f'{name}.json').write_text(json.dumps(shapes, ensure_ascii=False, separators=(',', ':')) + '\n')
 (SRC / 'data' / 'probe.js').write_text(
     '// Made by scripts/build-letters.py. Width, left, bottom, right and top of each letter, in 1/1000 of the font size.\n'
     f'export const LETTERS = {json.dumps(PROBE)};\nexport const SIZES = {{\n'

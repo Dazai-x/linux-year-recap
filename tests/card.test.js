@@ -15,6 +15,11 @@ import { computeStats } from '../src/core/stats.js';
 const { logos } = JSON.parse(readFileSync(new URL('../src/data/logos.json', import.meta.url)));
 const by = (id) => logos.find((l) => l.id === id);
 
+// Two more fonts, like the visitor's own can be: letters of many widths, in all wider or narrower than usual.
+const uneven = (all) => (text, bold) => [...text].reduce((n, c) => n + ('MWmw@%'.includes(c) ? 1.8 : " iljtfr.,:;!'|()".includes(c) ? 0.55 : 1), 0) * all * (bold ? 1.1 : 1);
+FONTS.wide = { ...FONTS.own, cols: uneven(1.3) };
+FONTS.narrow = { ...FONTS.own, cols: uneven(0.8) };
+
 function scene({ text = 'ls\nls\ngit status', hidden, ids = ['arch', 'kali'], ...rest } = {}) {
   const stats = computeStats(parseHistory(text, { now: 1798000000 }).commands, { hidden: new Set(hidden) });
   const set = ids.map(by);
@@ -25,12 +30,20 @@ const drawn = (s) => s.ops.map((o) => o.str ?? '').join('\n');
 /** Every op's box, whatever kind it is. */
 function boxes(op) {
   if (op.kind === 'cells') return op.cells.map((c) => [c.x, op.y, c.x + op.cw, op.y + op.ch]);
-  if (op.kind === 'text') return [[op.x, op.y - op.size * op.stretch * 0.6, op.x + op.str.length * op.adv, op.y]];
+  if (op.kind === 'text') return [[op.x, op.y - op.size * op.stretch * 0.6, op.x + op.w, op.y]];
   if (op.kind === 'poly') return op.points.map(([x, y]) => [x, y, x, y]);
   return [[op.x, op.y, op.x + op.w, op.y + op.h]];
 }
 
-test('everything stays inside the screen, on every page, in every window, shape and font', () => {
+/** Two texts, or a text and a bar, that lie on top of each other. */
+function clash(s) {
+  const all = s.ops.filter((op) => (op.kind === 'text' && op.str.trim()) || op.kind === 'bar').map((op) => [op, ...boxes(op)[0]]);
+  for (const [a, l, t, r, b] of all) for (const [z, l2, t2, r2, b2] of all) {
+    if (a !== z && Math.min(r, r2) - Math.max(l, l2) > 0.5 && Math.min(b, b2) - Math.max(t, t2) > 0.5) return `"${a.str ?? 'a bar'}" on "${z.str ?? 'a bar'}"`;
+  }
+}
+
+test('everything stays inside the screen and off the rest, on every page, in every window, shape and font', () => {
   const day = (i, h) => 1767225600 + i * 86400 + h * 3600;
   const long = Array.from({ length: 5 }, (_, i) => `: ${day(i, i)}:0;${'x'.repeat(23)}${'abcde'[i]}\n`.repeat(4 + i)).join('')
     + ['nmap', 'vim', 'nano', 'emacs', 'git', 'gti', 'dokcer', 'docker', 'chattr', 'pacman', 'man'].map((c, i) => `: ${day(i, i * 2)}:0;sudo ${c}\n`.repeat(c === 'gti' || c === 'dokcer' ? 1 : 9)).join('');
@@ -46,9 +59,22 @@ test('everything stays inside the screen, on every page, in every window, shape 
         checked++;
         assert.ok(l >= x - 0.01 && t >= y && r <= x + w && b <= y + h, `${page} ${frame} ${shape} ${font} ${op.kind} "${op.str ?? ''}" ${[l, t, r, b].map(Math.round)} in ${[x, y, x + w, y + h].map(Math.round)}`);
       }
+      assert.equal(clash(s), undefined, `${page} ${frame} ${shape} ${font}`);
     }
   }
   assert.ok(checked > 100000);
+});
+
+test('columns line up in every font', () => {
+  const text = `${'ls\n'.repeat(99)}vim\nnano\nemacs`;
+  const stats = computeStats(parseHistory(text, { now: 1798000000 }).commands);
+  const how = judge(stats, ['arch', 'kali'].map(by)).earned.slice(0, 4).map((a) => a.how);
+  assert.ok(how.length > 2);
+  for (const font of Object.keys(FONTS)) for (const [page, strs] of [['trophies', how], ['boot', ['] ']]]) {
+    const found = scene({ page, text, font }).ops.filter((op) => strs.includes(op.str));
+    assert.ok(found.length > 2, page);
+    assert.equal(new Set(found.map((op) => Math.round(op.x))).size, 1, `${page} ${font}`);
+  }
 });
 
 test('every page works with an empty history and has a text version', () => {
@@ -187,7 +213,7 @@ test('the cursor always has room of its own after the roast', () => {
       const s = scene({ shape, roast: `${'ab '.repeat(n)}end.` });
       const caret = s.ops.find((o) => o.kind === 'rect' && o.caret);
       const last = s.ops.filter((o) => o.kind === 'text' && o.str?.endsWith('end.')).at(-1);
-      assert.ok(caret.x >= last.x + last.str.length * last.adv, `${shape}, ${n} words`);
+      assert.ok(caret.x >= last.x + last.w, `${shape}, ${n} words`);
     }
   }
 });

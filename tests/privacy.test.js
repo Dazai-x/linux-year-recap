@@ -82,4 +82,11 @@ test('nothing is loaded from another site', () => {
 test('licences of bundled work are published', () => {
   const text = read('public/licenses.txt');
   for (const part of ['Linus Dierheimer', 'Carter Li', 'JetBrains Mono Project Authors', 'VT323 Project Authors', 'Archivo Project Authors', 'not affiliated with any distro']) assert.ok(text.includes(part), part);
+  const words = (s) => s.trim().split(/\s+/).join(' ');
+  const fonts = readdirSync(new URL('src/fonts', root));
+  for (const f of fonts.filter((f) => f.endsWith('.txt'))) assert.ok(words(text).includes(words(read(`src/fonts/${f}`))), f);
+  for (const f of fonts.filter((f) => f.endsWith('.woff2'))) {
+    const name = f.split(/[-.]/)[0];
+    assert.ok(fonts.some((l) => l.endsWith('.txt') && l.toLowerCase().includes(name)), `${f} has a licence`);
+  }
 });

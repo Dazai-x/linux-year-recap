@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { drawAs, misfit, pen, writeLine } from '../src/card/type.js';
+import { FONTS } from '../src/card/scene.js';
 import { LETTERS, SIZES } from '../src/data/probe.js';
 
-const letters = JSON.parse(readFileSync(new URL('../src/data/letters.json', import.meta.url)));
+const read = (file) => JSON.parse(readFileSync(new URL(`../src/data/${file}.json`, import.meta.url)));
+const letters = { ...read('letters'), ...read('letters-more') };
 globalThis.Path2D = class { constructor(d) { this.d = d; } };
 
 /** A canvas that notes where every letter lands. `seen` is what it says about a letter's size. */
@@ -32,8 +34,8 @@ test('a font counts as used only when its letters have the right size', () => {
     assert.ok(misfit(canvas(measured(face)), face) < 0.01, face);
     assert.ok(misfit(canvas(measured(face, 14)), face) < 25, `${face}: browsers round a little`);
     for (const other of Object.keys(SIZES).filter((o) => o !== face)) {
-      const near = [face, other].every((f) => ['regular', 'bold', 'light'].includes(f)); // one family
-      if (!near) assert.ok(misfit(canvas(measured(other)), face) > 25, `${other} passes for ${face}`);
+      const family = [['regular', 'bold', 'light'], ['courier', 'courierBold']].some((f) => f.includes(face) && f.includes(other));
+      if (!family) assert.ok(misfit(canvas(measured(other)), face) > 25, `${other} passes for ${face}`);
     }
   }
   assert.ok(!(misfit(canvas(() => ({ width: 100 })), 'vt323') < 25), 'a browser that hides sizes gets the shapes');
@@ -52,7 +54,10 @@ test('every letter the card can write has a shape', () => {
   const art = JSON.parse(readFileSync(new URL('../src/data/logos.json', import.meta.url))).logos.flatMap((l) => [...l.art].flatMap((row) => [...row]));
   const typed = art.filter((c) => c !== ' ' && !/[\u2580-\u259f\u2800-\u28ff\n]/.test(c)); // blocks and braille are drawn anyway
   assert.ok(typed.length > 1000);
-  for (const face of ['vt323', 'regular', 'bold']) for (const c of [...ascii, ...latin]) assert.ok(letters[face].shapes[c]?.[1], `${face} ${c}`);
+  const blank = 'ibm3270 ð'; // so in the font itself. It is left out of our file, and the browser writes it
+  for (const face of ['vt323', 'regular', 'bold', 'ibm3270', 'departure', 'courier', 'courierBold']) {
+    for (const c of [...ascii, ...latin]) assert.equal(Boolean(letters[face].shapes[c]?.[1]), `${face} ${c}` !== blank, `${face} ${c}`);
+  }
   for (const face of ['light', 'label', 'heavy']) for (const c of ascii) assert.ok(letters[face].shapes[c]?.[1], `${face} ${c}`);
   for (const c of new Set(typed)) assert.ok(letters.bold.shapes[c], `logo ${c}`);
 });
@@ -60,8 +65,8 @@ test('every letter the card can write has a shape', () => {
 test('the shapes were made from the fonts that are measured, and stay in their cell', () => {
   for (const [face, { shapes }] of Object.entries(letters)) {
     [...LETTERS].forEach((c, i) => assert.equal(shapes[c][0], SIZES[face][i][0], `${face} ${c}`));
-    const grid = { vt323: 400, regular: 600, bold: 600, light: 600 }[face];
-    if (grid) for (const [c, [w]] of Object.entries(shapes)) assert.equal(w, grid, `${face} ${c}`);
+    const grid = face === 'light' ? FONTS.jetbrains : Object.values(FONTS).find((f) => f.faces.includes(face));
+    if (grid) for (const [c, [w]] of Object.entries(shapes)) assert.equal(w, Math.round(grid.adv * 1000), `${face} ${c}`);
     for (const [, d] of Object.values(shapes)) assert.match(d, /^[MLHVQCZ0-9 ,.-]+$/);
   }
 });
