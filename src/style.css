@@ -209,7 +209,8 @@ legend i, .check i { flex: none; display: inline-grid; place-items: center; widt
 .own-font :is(h1, h2, h3, legend, button, .button, label, .field, nav, summary, text) { --adjust: var(--label); }
 .own-font :is(select, input, textarea) { --adjust: initial; }
 .own-font :is(.tiles, .wms) { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
-.own-font :is(.tiles button, .picks label) > span:last-child { max-width: calc(100% + 12px); line-height: 1.15; overflow-wrap: anywhere; }
+/* A long name stays whole, like in our font: it may reach into the gap beside it, but is never cut in two. */
+.own-font :is(.tiles button, .picks label) > span:last-child { line-height: 1.15; }
 /* The window managers: closed until you want to change it */
 #wmBox > summary { min-height: 44px; }
 #wmBox > summary::before { order: 3; }
