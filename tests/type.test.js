@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { drawAs, misfit, pen, writeLine } from '../src/card/type.js';
+import { drawAs, forcesOwn, misfit, ownFont, pen, writeLine } from '../src/card/type.js';
 import { FONTS } from '../src/card/scene.js';
 import { LETTERS, SIZES } from '../src/data/probe.js';
 
@@ -92,4 +92,34 @@ test('without the fonts, letters are drawn as shapes in the same places', () => 
   for (const align of ['left', 'center', 'right']) writeLine(g, 'label', 100, 'W', 500, 0, { align });
   const w = SIZES.label[6][0] / 10;
   assert.deepEqual(g.log.map((l) => Math.round(l.x * 10) / 10), [500, 500 - w / 2, 500 - w].map((v) => Math.round(v * 10) / 10));
+});
+
+test('only a browser that writes everything in its own font starts the card in it', () => {
+  const browser = (fonts) => (list) => fonts[list.split(', ')[0]] ?? fonts[list.split(', ')[1]];
+  const theirs = { cursive: 52, monospace: 52, serif: 52, 'sans-serif': 52 }; // Zen with "let pages choose" off
+  assert.equal(forcesOwn(browser(theirs)), true);
+  const noCursive = { monospace: 60, serif: 59, 'sans-serif': 63 }; // Chrome on Linux that blocks web fonts
+  assert.equal(forcesOwn(browser(noCursive)), false);
+  assert.equal(forcesOwn(browser({ ...noCursive, cursive: 55 })), false);
+  assert.equal(forcesOwn(browser({ ...theirs, serif: 50 })), false, 'serif and sans-serif apart: their own choice');
+});
+
+test("the visitor's own font gets sizes like ours, or none when the browser gives odd ones", () => {
+  const real = globalThis.document;
+  const use = (measureText) => { globalThis.document = { createElement: () => ({ getContext: () => ({ measureText }) }) }; };
+  try {
+    // A plain sans-serif: letters about half as wide as the font is large, capitals 0.7 high
+    use((text) => ({ width: text.length * 50, actualBoundingBoxAscent: /[bdfhkl]/.test(text) ? 72 : 70, actualBoundingBoxDescent: 21 }));
+    const own = ownFont();
+    assert.ok(own.adv > 0.4 && own.adv < 0.6, `adv ${own.adv}`);
+    assert.ok(own.size * 0.7 <= 0.6 + 1e-9 && own.size * own.adv <= 0.48 + 1e-9, 'no larger than the other fonts');
+    assert.ok(own.drop > 0.5 && own.drop < 1);
+    assert.equal(own.cols('abcd'), 4);
+    for (const odd of [{ width: 0 }, { width: NaN }, {}, { width: 500 }, { actualBoundingBoxAscent: 0, actualBoundingBoxDescent: 0 }]) {
+      use((text) => ({ width: text.length * 50, ...odd }));
+      assert.deepEqual(ownFont(), {}, JSON.stringify(odd));
+    }
+  } finally {
+    globalThis.document = real;
+  }
 });

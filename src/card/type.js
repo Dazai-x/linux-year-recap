@@ -58,12 +58,19 @@ async function prepare(faces, shapes) {
   return true;
 }
 
+/**
+ * Whether a browser that lost our fonts writes every page in the visitor's own font, from how wide it writes
+ * a few lists of fonts. Then it skips even the fonts it has, and writes serif and sans-serif alike. A browser
+ * that only blocks web fonts does neither: Chrome on Linux often has no cursive font, but its serif is not its
+ * sans-serif.
+ */
+export const forcesOwn = (wide) => wide('cursive, monospace') === wide('monospace') && wide('serif') === wide('sans-serif');
+
 /** Gets everything ready that the card is written with. Returns whether this browser writes every page in the visitor's own font. */
 export async function loadType() {
   const lost = await prepare(CARD, () => import('../data/letters.json'));
   const g = canvas();
-  const wide = (fonts) => { g.font = `100px ${fonts}`; return g.measureText(LETTERS).width; };
-  return lost && wide('cursive, monospace') === wide('monospace'); // it skips even the fonts it has
+  return lost && forcesOwn((fonts) => { g.font = `100px ${fonts}`; return g.measureText(LETTERS).width; });
 }
 
 /** The same for the other fonts there are to choose from. */
@@ -106,7 +113,7 @@ export function ownFont() {
   const usual = 'You typed clear 214 times. The mess is still there.';
   const adv = plain(usual) / usual.length;
   const size = Math.min(0.6 / cap, 0.48 / adv, 1 / (up + down));
-  if (!(adv > 0.1 && size > 0.1 && size < 4)) return {}; // no sizes, or odd ones
+  if (!(adv > 0.1 && cap > 0.1 && size > 0.1 && size < 4)) return {}; // no sizes, or odd ones
   return { adv, size, drop: 0.465 + (cap * size) / 2, cols: (text, thick) => (thick ? bold : plain)(text) / adv };
 }
 
