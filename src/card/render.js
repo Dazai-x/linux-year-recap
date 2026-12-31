@@ -4,6 +4,7 @@
 import { drawFrame, drawLight, FRAMES } from './frames.js';
 import { mix } from './palette.js';
 import { drawRoom, lightRoom, rgb } from './dusk.js';
+import { pen } from './type.js';
 import { drawCracks, drawDirt, shatter, shiftShards } from './wear.js';
 
 export const LIVE = { glow: 0.8, scanline: 0.2, pitch: 3, dark: 0.5, strip: 3 };
@@ -12,8 +13,6 @@ export const EXPORT = { glow: 0.62, scanline: 0.12, pitch: 5, dark: 0.36, strip:
 // bend: how far the edges of the glass bow. zoom: how much larger the middle is.
 const GLASS = { flat: { bend: 0.007, zoom: 0, radius: 14 }, fisheye: { bend: 0.056, zoom: 0.11, radius: 46 } };
 const CLEAN = { glow: 0.16, scanline: 0, dark: 0 }; // effects switched off
-
-const LOGO_FONT = '"JetBrains Mono"';
 
 function layer(cache, name, w, h) {
   const c = (cache[name] ??= document.createElement('canvas'));
@@ -54,30 +53,31 @@ function drawCell(g, c, x, y, w, h) {
 }
 
 function drawOps(g, scene, t, caret) {
-  g.textBaseline = 'alphabetic';
   for (const op of scene.ops) {
     if (t < op.at || t >= op.until || (op.caret && !caret)) continue;
     const done = op.dur ? Math.min(1, (t - op.at) / op.dur) : 1;
     g.fillStyle = op.color ?? '#fff';
     if (op.kind === 'text') {
       const vt = scene.font.family === 'VT323'; // has one weight, and browsers fake bold badly
-      g.font = op.light ? `italic 300 ${op.size}px "JetBrains Mono", monospace` : `${op.bold && !vt ? 700 : 400} ${op.size}px "${scene.font.family}", monospace`;
+      const { put } = pen(g, op.light ? 'light' : vt ? 'vt323' : op.bold ? 'bold' : 'regular', op.size);
       const str = op.str.slice(0, Math.ceil(op.str.length * done));
       g.save();
       g.translate(op.x, op.y);
       g.scale(1, op.stretch);
-      // One character per cell: a real terminal grid, and no ligatures.
+      // One character per cell: a real terminal grid, and no ligatures. A little
+      // room around it, so only letters that don't belong here get squeezed.
+      const room = op.adv * 1.15;
       for (let i = 0; i < str.length; i++) {
         if (str[i] === ' ') continue;
-        g.fillText(str[i], i * op.adv, 0);
-        if (op.bold && vt) g.fillText(str[i], i * op.adv + 0.6, 0);
+        put(str[i], i * op.adv, 0, room);
+        if (op.bold && vt) put(str[i], i * op.adv + 0.6, 0, room);
       }
       g.restore();
     } else if (op.kind === 'cells') {
-      g.font = `700 ${op.cw / 0.6}px ${LOGO_FONT}, monospace`;
+      const { put } = pen(g, 'bold', op.cw / 0.6);
       for (const { c, x, color } of op.cells) {
         g.fillStyle = color;
-        if (!drawCell(g, c, x, op.y, op.cw, op.ch)) g.fillText(c, x, op.y + op.ch * 0.76);
+        if (!drawCell(g, c, x, op.y, op.cw, op.ch)) put(c, x, op.y + op.ch * 0.76, op.cw * 1.15);
       }
     } else if (op.kind === 'caret') {
       const typed = Math.max(0, Math.min(op.chars, Math.ceil((op.chars * (t - op.from)) / op.dur)));

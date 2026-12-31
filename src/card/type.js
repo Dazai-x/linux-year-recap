@@ -1,0 +1,105 @@
+// Writes on the card. Some browsers won't use a site's fonts: there is a setting
+// for it, and blockers and privacy modes do it too. The card's letters sit on a
+// grid, so any other font piles them up. Then the letters are drawn as shapes.
+import { LETTERS, SIZES } from '../data/probe.js';
+
+const FACES = {
+  vt323: ['400', 'VT323, monospace'],
+  regular: ['400', '"JetBrains Mono", monospace'],
+  bold: ['700', '"JetBrains Mono", monospace'],
+  light: ['italic 300', '"JetBrains Mono", monospace'],
+  label: ['600', 'Archivo, sans-serif'],
+  heavy: ['800', 'Archivo, sans-serif'],
+  jersey: ['400', '"Jersey 10", monospace'],
+};
+const css = (face, size, weight = FACES[face][0]) => `${weight} ${size}px ${FACES[face][1]}`;
+
+const drawn = {}; // the faces that are drawn as shapes: { space, shapes: { letter: [width, path] } }
+
+/** The furthest any letter is from its real size, in 1/1000 of the font size. Browsers call a font loaded even when they don't use it. */
+export function misfit(g, face) {
+  g.font = css(face, 250); // Chromium measures larger letters roughly
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  return Math.max(...[...LETTERS].map((c, i) => {
+    const m = g.measureText(c);
+    const seen = [m.width, -m.actualBoundingBoxLeft, -m.actualBoundingBoxDescent, m.actualBoundingBoxRight, m.actualBoundingBoxAscent];
+    return Math.max(...seen.map((v, j) => Math.abs(v * 4 - SIZES[face][i][j])));
+  }));
+}
+
+/** Loads fonts and returns the ones this browser won't use. */
+export async function findLost(faces) {
+  const wait = new Promise((r) => setTimeout(r, 3000));
+  await Promise.race([Promise.allSettled(faces.map((f) => document.fonts.load(css(f, 20)))), wait]);
+  const g = document.createElement('canvas').getContext('2d');
+  const lost = faces.filter((f) => !(misfit(g, f) < 25)); // also when a size is missing
+  // The menus are then in the visitor's own font. The style sheet makes it fit.
+  document.documentElement.classList.toggle('own-font', lost.includes('vt323') || lost.includes('jersey'));
+  return lost;
+}
+
+/** Gets everything ready that the card is written with. */
+export async function loadType() {
+  const lost = (await findLost(Object.keys(FACES))).filter((f) => f !== 'jersey');
+  if (!lost.length) return;
+  try {
+    const { default: letters } = await import('../data/letters.json');
+    for (const f of lost) drawn[f] = letters[f];
+  } catch {
+    // Without the shapes, every letter is still squeezed into its place.
+  }
+}
+
+// From the middle of a line down to where its letters stand, for a size of 1.
+const MIDDLE = { label: 0.307, heavy: 0.307, vt323: 0.3 };
+
+/** Writes one line around the height y. `align` says which part of it is at x, `max` how wide it may get. */
+export function writeLine(g, face, size, text, x, y, { weight, align = 'left', max } = {}) {
+  const { put, width } = pen(g, face, size, weight);
+  if (drawn[face]) {
+    const w = Math.min(width(text), max ?? Infinity);
+    put(text, x - (align === 'center' ? w / 2 : align === 'right' ? w : 0), y + size * MIDDLE[face], max);
+  } else {
+    g.textAlign = align;
+    g.textBaseline = 'middle';
+    put(text, x, y, max);
+  }
+}
+
+/** For tests: draws these faces as shapes. */
+export const drawAs = (letters) => Object.assign(drawn, letters);
+
+/**
+ * Picks up a pen. Returns `put(text, x, y, max)`, which writes from the left on
+ * the baseline and never wider than `max`, and `width(text)`.
+ */
+export function pen(g, face, size, weight) {
+  const own = drawn[face];
+  const font = css(face, size, weight);
+  g.font = font;
+  g.textAlign = 'left';
+  g.textBaseline = 'alphabetic';
+  if (!own) return { put: (text, x, y, max) => g.fillText(text, x, y, max), width: (text) => g.measureText(text).width };
+  const em = size / 1000;
+  const wide = (c) => own.shapes[c]?.[0] ?? own.space;
+  const width = (text) => [...text].reduce((sum, c) => sum + wide(c), 0) * em;
+  const put = (text, x, y, max = Infinity) => {
+    const squeeze = Math.min(1, max / width(text));
+    let at = x;
+    for (const c of text) {
+      const shape = own.shapes[c];
+      const w = wide(c) * em * squeeze;
+      if (shape) {
+        shape[2] ??= new Path2D(shape[1]);
+        g.save();
+        g.translate(at, y);
+        g.scale(em * squeeze, em);
+        g.fill(shape[2]);
+        g.restore();
+      } else if (c !== ' ') g.fillText(c, at, y, w); // not in our fonts either
+      at += w;
+    }
+  };
+  return { put, width };
+}

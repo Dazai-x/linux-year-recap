@@ -3,6 +3,7 @@ import { FRAMES, offSwitches, SHAPES } from './card/frames.js';
 import { PAGES } from './card/pages.js';
 import { accentOf, COLORS, inkFor, makePalette } from './card/palette.js';
 import { CardRenderer, drawIcon, LIVE } from './card/render.js';
+import { loadType } from './card/type.js';
 import { BLINK, caretAt } from './card/gif.js';
 import { buildScene, cleanUser, FONTS, SHELLS, systemNames } from './card/scene.js';
 import { judge, toolkit } from './core/awards.js';
@@ -882,8 +883,7 @@ async function goOffline() {
 }
 
 // The card is a canvas, so its fonts must be ready before the first frame.
-const fonts = ['400 20px VT323', 'italic 300 20px "JetBrains Mono"', '400 20px "JetBrains Mono"', '700 20px "JetBrains Mono"', '800 20px Archivo'];
-await Promise.race([Promise.allSettled(fonts.map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 3000))]);
+await loadType();
 startOver();
 if (location.hash.startsWith('#vs')) openLink();
 else intro.open();

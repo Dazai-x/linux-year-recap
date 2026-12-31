@@ -1,6 +1,7 @@
 // The things a card can be shown in: two CRT monitors and six terminal windows.
 // Every frame says where its screen goes and draws everything around it.
 import { mix } from './palette.js';
+import { pen, writeLine } from './type.js';
 import { drawCaseWear } from './wear.js';
 
 export const SHAPES = {
@@ -77,13 +78,9 @@ function strokes(g, color, width, ...lines) {
   }
   g.stroke();
 }
-function label(g, str, x, y, { size = 24, weight = 600, color = '#fff', align = 'left', font = 'Archivo, sans-serif', max } = {}) {
-  g.font = `${weight} ${size}px ${font}`;
+function label(g, str, x, y, { size = 24, weight = 600, color = '#fff', align, face = weight < 700 ? 'label' : 'heavy', max } = {}) {
   g.fillStyle = color;
-  g.textAlign = align;
-  g.textBaseline = 'middle';
-  g.fillText(str, x, y + size * 0.06, max);
-  g.textAlign = 'left';
+  writeLine(g, face, size, str, x, y + size * 0.06, { weight: face === 'vt323' ? 400 : weight, align, max });
 }
 
 // --- CRT -------------------------------------------------------------------
@@ -192,8 +189,7 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
   g.save();
   g.translate(R - 196, chin - 3);
   g.rotate(-0.07);
-  g.font = '400 52px VT323, monospace';
-  const tw = g.measureText(scene.sticker).width + 30;
+  const tw = pen(g, 'vt323', 52).width(scene.sticker) + 30;
   shadow(g, 5, 2, 'rgba(30,20,5,.5)');
   g.fillStyle = '#fff';
   box(g, -tw / 2, -26, tw, 52, 6);
@@ -202,7 +198,7 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
   g.fillStyle = worn ? '#c9473a' : '#e8372c';
   box(g, -tw / 2 + 4, -22, tw - 8, 44, 3);
   g.fill();
-  label(g, scene.sticker, 1, 1, { size: 52, weight: 400, align: 'center', font: 'VT323, monospace' });
+  label(g, scene.sticker, 1, 1, { size: 52, weight: 400, align: 'center', face: 'vt323' });
   if (worn) { // a corner is peeling off
     g.fillStyle = 'rgba(60,40,10,.35)';
     g.beginPath();

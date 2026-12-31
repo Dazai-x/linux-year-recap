@@ -1,5 +1,5 @@
 // The export dialog: format, size, preview, and every way to share.
-import { exportGif, exportPng, SIZES } from '../card/export.js';
+import { exportGif, exportPng, scrambled, SIZES } from '../card/export.js';
 import { $, check, choices } from './dom.js';
 
 const FORMATS = { png: ['Image', 'PNG'], gif: ['Animation', 'GIF'] };
@@ -15,9 +15,11 @@ export function initExport(app) {
 
   const say = (message) => { $('exportStatus').textContent = message; };
   const key = () => (format === 'gif' ? `gif${$('tour').checked}` : size);
-  const failed = () => {
+  const failed = (error) => {
     $('dialog').close();
-    app.say("The card couldn't be exported. Your browser may be blocking canvas access; try a private window.", true);
+    app.say(error.message === 'scrambled'
+      ? 'Your browser scrambles saved pictures to protect your privacy. Allow canvas access for this site (look for a picture icon in the address bar) and export again, or take a screenshot of the card.'
+      : "The card couldn't be exported. Your browser may be blocking canvas access; try a private window.", true);
   };
 
   function ready(on) {
@@ -36,6 +38,7 @@ export function initExport(app) {
     $('download').textContent = `Download ${FORMATS[format][1]}`;
     $('copy').hidden = film || !(navigator.clipboard?.write && window.ClipboardItem); // no clipboard takes GIFs
     if (!made[wanted]) {
+      if (scrambled()) throw new Error('scrambled');
       $('progress').value = 0;
       $('filmingLabel').textContent = film ? 'Filming your card' : 'Drawing your card';
       ready(false);

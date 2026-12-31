@@ -12,6 +12,21 @@ export const SIZES = {
   wallpaper: { name: 'Wallpaper', canvas: [2560, 1440], fit: 0.76 },
 };
 
+/** Some privacy modes hand out stripes instead of the picture. A colour or two off is fine, and common. */
+export function scrambled() {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 16;
+  const g = canvas.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 16, 16);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 8, 16);
+  const { data } = g.getImageData(0, 0, 16, 16);
+  let off = 0;
+  for (let i = 0; i < data.length; i += 4) off += Math.abs(data[i] - ((i / 4) % 16 < 8 ? 0 : 255));
+  return off / 256 > 16;
+}
+
 const toBlob = (canvas) => new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no-image'))), 'image/png'));
 
 /** @param {string} size a key of SIZES. Build the scene with that size's shape first. */

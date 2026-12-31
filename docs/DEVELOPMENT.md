@@ -42,10 +42,12 @@ Every card shows the address of the site it was made on. To print another one, s
 | `src/card/scene.js` | Lays a page out as a list of things to draw |
 | `src/card/frames.js`, `wear.js` | The monitors and windows, and their damage |
 | `src/card/dusk.js`, `things.js` | The pixel-art room they stand in, and everything in it |
+| `src/card/type.js` | Writes on the card, and draws the letters as shapes when a browser won't use the site's fonts |
 | `src/card/render.js`, `gif.js`, `export.js` | Draw it, for the preview, the PNG and the GIF |
 | `src/room.js`, `src/ui/` | The page itself, with the introduction, the menu and the spider |
 | `src/pixels.js` | The palette of all the pixel art |
 | `scripts/build-cursors.mjs` | Draws the mouse pointers in `src/ui/cursors` |
+| `scripts/build-letters.py` | Makes those shapes, `src/data/letters.json`, from the fonts. Run it after changing a font |
 | `scripts/build-logos.mjs` | Builds `src/data/logos.json` from fastfetch |
 
 **How commands are counted.** Every program run counts once, so `cat x | grep y` is two commands. `sudo pacman` counts as `pacman` and adds one to the sudo count. A path outside the system folders counts as `./script`. "Command of the year" skips everyday commands such as `ls` and `cd`.
