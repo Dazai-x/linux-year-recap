@@ -204,10 +204,12 @@ legend i, .check i { flex: none; display: inline-grid; place-items: center; widt
 .tiles button[aria-pressed=true] > span:last-child, .picks label:has(:checked) > span:last-child { margin-top: 5px; padding: 1px 6px 3px; background: var(--k); color: var(--paper); }
 .tiles button:disabled, .picks label:has(:disabled) { opacity: .32; }
 .tiles button[data-n]:not([data-n=''])::after { content: attr(data-n); position: absolute; z-index: 2; top: -4px; left: -4px; width: 24px; line-height: 24px; background: var(--k); color: #fff; font-size: 23px; }
-/* When the browser uses the visitor's font instead of ours: at the size of ours, and names may break. */
-.own-font * { font-size-adjust: .44 !important; }
-.own-font :is(.tiles button, .picks label) > span:last-child { max-width: calc(100% + 8px); font-size: .74em; line-height: 1.15; overflow-wrap: anywhere; }
-.own-font nav span { font-size: .8em; }
+/* When the browser uses the visitor's font instead of ours: text at the size of ours, and labels as narrow as ours. If a name is still too long, it may break. */
+.own-font * { font-size-adjust: var(--adjust, .44) !important; }
+.own-font :is(h1, h2, h3, legend, button, .button, label, .field, nav, summary, text) { --adjust: var(--label); }
+.own-font :is(select, input, textarea) { --adjust: initial; }
+.own-font :is(.tiles, .wms) { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); }
+.own-font :is(.tiles button, .picks label) > span:last-child { max-width: calc(100% + 12px); line-height: 1.15; overflow-wrap: anywhere; }
 /* The window managers: closed until you want to change it */
 #wmBox > summary { min-height: 44px; }
 #wmBox > summary::before { order: 3; }

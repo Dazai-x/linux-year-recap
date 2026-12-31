@@ -69,20 +69,25 @@ export async function loadType() {
 /** The same for the other fonts there are to choose from. */
 export const loadChoice = () => prepare(CHOICE, () => import('../data/letters-more.json'));
 
-/** Tells the style sheet when the menus are in another font than the site's, so it can make that one fit. An add-on can do this too, and then the canvas knows nothing of it. */
+/** Tells the style sheet when the menus are in another font than the site's, and which size fits their labels. An add-on can do this too, and then the canvas knows nothing of it. */
 export async function fitMenus() {
   const menus = ['vt323', 'jersey'];
   await load(menus);
-  const wide = (fonts) => {
-    const line = document.createElement('span');
-    line.textContent = LETTERS;
-    line.style.cssText = `position: absolute; visibility: hidden; font: 100px ${fonts}`;
-    document.body.append(line);
-    const { width } = line.getBoundingClientRect();
-    line.remove();
-    return width;
+  const measure = (fonts) => {
+    const name = document.createElement('span');
+    name.textContent = 'Enlightenment'; // the longest one in the menus
+    name.style.cssText = `position: absolute; visibility: hidden; height: 1ex; font: 100px ${fonts}`;
+    document.body.append(name);
+    const { width, height } = name.getBoundingClientRect();
+    name.remove();
+    return { width, height };
   };
-  document.documentElement.classList.toggle('own-font', menus.some((f) => wide(FACES[f][1]) === wide('monospace')));
+  const { classList, style } = document.documentElement;
+  classList.toggle('own-font', menus.some((f) => measure(FACES[f][1]).width === measure('monospace').width));
+  // Jersey 10 is narrow: that name is only 4.93 times as wide as the font is large. Other fonts shrink until they
+  // need no more room, but stay readable. font-size-adjust wants all this as the height of an x.
+  const { width, height } = measure(FACES.jersey[1]);
+  style.setProperty('--label', Math.min(0.44, Math.max(0.27, (4.93 * height) / width)));
 }
 
 /**
