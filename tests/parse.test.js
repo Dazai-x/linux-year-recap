@@ -68,6 +68,7 @@ test('zsh: extended history', () => {
 
 test('zsh: plain file', () => {
   assert.equal(parse('ls\npwd', { filename: '.zsh_history' }).shell, 'zsh');
+  assert.deepEqual(['.bash_history', 'notes.txt'].map((filename) => parse('ls\npwd', { filename }).guessed), [false, true]);
   assert.deepEqual(names('for i in 1 2; do\\\ncurl x\\\ndone\nls'), ['curl', 'ls']);
   assert.deepEqual(names('docker run \\\\\n --rm alpine\nls'), ['docker', 'ls']);
 });

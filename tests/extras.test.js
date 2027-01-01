@@ -60,6 +60,12 @@ test('achievements follow the numbers', () => {
   assert.deepEqual(names({ foo: 5 }), []);
   assert.ok(names({ vim: 500 }).includes('Escape Artist'));
   assert.ok(names({ ls: 100 }, ['arch', 'windows_11']).includes('Dual Citizen'));
+  assert.ok(names({ ls: 100 }, ['macos', 'arch']).includes('Dual Citizen'));
+  assert.ok(!names({ ls: 100 }, ['macos', 'macos_9']).includes('Dual Citizen'));
+  assert.ok(names({ ls: 100 }, ['macos', 'arch', 'windows_11']).includes('Full House'));
+  for (const name of ['Think Differently', 'Regular at the Bar', 'Wide Awake']) {
+    assert.ok(names({ brew: 200, caffeinate: 1 }, ['macos_26']).includes(name), name);
+  }
   assert.ok(names({ nmap: 1, ffuf: 1, hashcat: 1 }).includes('In Scope'));
   const all = judge(computeStats(make({ ls: 10 })), [by('arch')]).list;
   assert.equal(new Set(all.map((a) => a.name)).size, all.length);

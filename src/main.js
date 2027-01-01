@@ -13,7 +13,8 @@ import { decodeHistory, parseHistory } from './core/parse.js';
 import { cleanTitle, earnedTitles, TITLES } from './core/persona.js';
 import { roasts } from './core/roasts.js';
 import { collect, LEAST, season, toHash } from './core/share.js';
-import { computeStats, defaultYear, guessDistro, listYears } from './core/stats.js';
+import { computeStats, defaultYear, guessDistro, listYears, looksLinux } from './core/stats.js';
+import { countSystems } from './core/systems.js';
 import { cleanWm, guessWm, WMS } from './core/wm.js';
 import { Room } from './room.js';
 import { SITE, SITE_URL } from './site.js';
@@ -29,6 +30,7 @@ import { dressWindow } from './ui/windows.js';
 
 const LOGOS = new Map(data.logos.map((l) => [l.id, l]));
 const MAX_FILE = 64 * 1024 * 1024;
+const onMac = /Macintosh/.test(navigator.userAgent); // read from the browser, sent nowhere
 const isWindowsShell = (s) => s === 'powershell' || s === 'cmd';
 
 // Everything the page knows. It lives in this tab and is gone when it closes.
@@ -95,11 +97,11 @@ const merge = (style = state.style) => mergeLogos(systems(), { style, shares: st
 /** Works out what the card says, apart from how it looks. */
 function think() {
   const logos = systems();
-  const windows = logos.filter((l) => l.os === 'windows').length;
-  const titles = earnedTitles(stats, { linux: logos.length - windows, windows, wsl: state.wsl });
+  const kinds = countSystems(logos);
+  const titles = earnedTitles(stats, { ...kinds, wsl: state.wsl });
   const own = cleanTitle(state.ownTitle).trim();
   const chosen = titles.find((t) => t.title === state.title);
-  const wmGuess = guessWm(stats, state.systems) ?? (state.demo && windows < logos.length ? 'Hyprland' : null);
+  const wmGuess = guessWm(stats, state.systems) ?? (state.demo && kinds.linux ? 'Hyprland' : null);
   now = {
     titles,
     title: own || state.title || titles[0].title,
@@ -231,7 +233,7 @@ function showSwitch() {
     button.style.left = `${(spot.x / scene.geo.w) * 100}%`;
     button.style.top = `${(spot.y / scene.geo.h) * 100}%`;
     button.style.setProperty('--size', spot.size / scene.geo.w);
-    button.style.setProperty('--round', { crt: '50%', noir: '50%', gnome: '50%', plasma: '50%', win95: '0' }[state.frame] ?? '4px');
+    button.style.setProperty('--round', crt ? '50%' : { gnome: '50%', plasma: '50%', macos: '50%', aqua: '50%', win95: '0', mac9: '0' }[state.frame] ?? '4px');
   });
 }
 
@@ -406,7 +408,7 @@ function drawControls() {
 
   // Systems
   const full = state.systems.length === 3;
-  $('systemHint').textContent = state.unsure ? "Your history doesn't say which distro you use. Pick yours."
+  $('systemHint').textContent = state.unsure ? "Your history doesn't say which system it comes from. Pick yours."
     : full ? 'That is all three. Remove one to swap in another.' : 'Pick up to three and they merge into one logo.';
   $('pickDistro').hidden = !state.unsure;
   for (const button of document.querySelectorAll('.tiles button')) {
@@ -415,7 +417,7 @@ function drawControls() {
     button.dataset.n = at >= 0 && state.systems.length > 1 ? at + 1 : '';
     button.disabled = at < 0 && full;
   }
-  $('wslBox').hidden = systems().every((l) => l.os === 'windows');
+  $('wslBox').hidden = !systems().some((l) => l.os === 'linux');
   $('wsl').checked = state.wsl;
   $('mergeBox').hidden = state.systems.length < 2;
   $('reseed').hidden = !['split', 'glitch'].includes(state.style);
@@ -426,7 +428,7 @@ function drawControls() {
   $('glass').hidden = $('condition').hidden = !frame.crt;
   $('effects').checked = state.effects ?? frame.effects;
   check('font', state.font ?? frame.font);
-  drawDiagram($('figure'), { ratio: scene.geo.w / scene.geo.h, shape: state.shape, crt: Boolean(frame.crt), fisheye: state.glass === 'fisheye', condition: state.condition, effects: state.effects ?? frame.effects });
+  drawDiagram($('figure'), { ratio: scene.geo.w / scene.geo.h, shape: state.shape, crt: Boolean(frame.crt), lights: frame.lights, fisheye: state.glass === 'fisheye', condition: state.condition, effects: state.effects ?? frame.effects });
   for (const id of Object.keys(COLORS)) {
     const c = makePalette(id, systems()).blocks;
     radio('colors', id).parentElement.querySelector('i').style.setProperty('--swatch', `linear-gradient(90deg, ${[1, 2, 3, 4].map((n, i) => `${c[id === 'green' || id === 'amber' ? n * 2 - 1 : n]} ${i * 25}% ${i * 25 + 25}%`).join(', ')})`);
@@ -558,15 +560,18 @@ function useSources() {
   state.title = null;
   state.roast = 0;
   recount();
-  if (!touched.has('shells')) state.shells = [...new Set(sources.map((s) => s.shell))].slice(0, 3);
   if (!state.demo && !touched.has('systems')) {
     const linux = sources.filter((s) => !isWindowsShell(s.shell)).flatMap((s) => s.commands);
     const windows = sources.some((s) => isWindowsShell(s.shell));
-    const distro = linux.length ? guessDistro(computeStats(linux)) : null;
+    const typed = computeStats(linux);
+    // A history that could be from anywhere, opened on a Mac, is most likely from that Mac.
+    const distro = linux.length ? guessDistro(typed) ?? (onMac && !looksLinux(typed) ? 'macos' : null) : null;
+    if (distro === 'macos') for (const s of sources) if (s.guessed) s.shell = 'zsh'; // what a Mac opens by itself
     state.unsure = Boolean(linux.length) && !distro;
     setSystems([...new Set([state.unsure ? 'linux' : distro, windows ? 'windows_11' : null].filter(Boolean))]);
-    state.wsl = Boolean(linux.length && windows) || computeStats(linux).count(['explorer', 'wslpath', 'wslview', 'clip', 'wsl']) > 0;
+    state.wsl = distro !== 'macos' && Boolean(linux.length && windows) || typed.count(['explorer', 'wslpath', 'wslview', 'clip', 'wsl']) > 0;
   }
+  if (!touched.has('shells')) state.shells = [...new Set(sources.map((s) => s.shell))].slice(0, 3);
   if (!state.demo && !touched.has('user')) $('user').value = state.user = 'user';
   drawSecrets(state.demo ? [] : sources);
   update({ replay: true });
@@ -585,7 +590,7 @@ function load(found) {
   useSources();
   const entries = parts.reduce((n, p) => n + p.entries, 0);
   const clean = parts.every((p) => !p.secrets.length);
-  say(`Read ${fmt(entries)} ${entries === 1 ? 'entry' : 'entries'}. Only command names and times were kept, and the text itself is already gone.${facts.years.length ? '' : ' There are no dates in it, so the card says "recent history".'}${clean ? ' No passwords or tokens spotted.' : ''}`);
+  say(`Read ${fmt(entries)} ${entries === 1 ? 'entry' : 'entries'}. Only command names and times were kept, and the text itself is already gone.${facts.years.length ? '' : ` There are no dates in it, so the card says "recent history".${parts.some((p) => p.shell === 'zsh') ? ' For dates next year, add "setopt EXTENDED_HISTORY" to ~/.zshrc.' : ''}`}${clean ? ' No passwords or tokens spotted.' : ''}`);
 }
 
 async function loadFiles(files) {
@@ -683,9 +688,11 @@ typed('ownWm', cleanWm, 'ownWm');
 const wmTile = (name) => [make('span', { className: 'icon' }, wmIcon(name))];
 choices('wm', [['auto', 'Guess'], ['custom', 'Custom'], ['', 'None']], (v) => choose('wm', v), wmTile);
 $('wm').append($('ownWmBox')); // right under the tile that opens it
+// Long names may break here, or they would run into the next one.
+const hyphenate = (name) => name.replace(/^(Hammer|herbst|Enlighten)/, '$1\u00ad');
 for (const [group, names] of Object.entries(WMS)) {
   $('wm').append(make('h3', { textContent: group }));
-  choices('wm', names.map((name) => [name, name]), (v) => choose('wm', v), wmTile);
+  choices('wm', names.map((name) => [name, hyphenate(name)]), (v) => choose('wm', v), wmTile);
 }
 radio('wm', 'custom').parentElement.addEventListener('click', (e) => {
   if (!e.detail) return; // arrow keys walk past this tile, and shouldn't end up in the text field
@@ -731,10 +738,10 @@ for (const logo of data.logos) {
   const icon = document.createElement('canvas');
   const pal = makePalette('distro', [logo]);
   drawIcon(icon, mergeLogos([logo]), (c) => pal.ink(0, c.k), 92);
-  const button = make('button', { type: 'button' }, make('span', { className: 'icon' }, icon), make('span', { textContent: logo.id === 'linux' ? 'Not listed' : logo.name }));
+  const button = make('button', { type: 'button' }, make('span', { className: 'icon' }, icon), make('span', { textContent: logo.id === 'linux' ? 'Not listed' : logo.short ?? logo.name }));
   button.dataset.id = logo.id;
   button.addEventListener('click', () => {
-    if (state.unsure && logo.os === 'linux') { // the answer takes the place of the stand-in
+    if (state.unsure && logo.os !== 'windows') { // the answer takes the place of the stand-in
       state.unsure = false;
       touched.add('systems');
       setSystems(state.systems.map((id) => (id === 'linux' ? logo.id : id)));

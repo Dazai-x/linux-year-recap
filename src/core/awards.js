@@ -1,12 +1,13 @@
 // Achievements, the rarity badge, the skill radar and the editor war. All of
 // them read only visible commands, so hiding a command hides every trace of it.
 import { GROUPS } from './known.js';
+import { countSystems } from './systems.js';
 
 const fmt = (n) => n.toLocaleString('en-US');
 const TIERS = { common: 1, uncommon: 2, rare: 4, epic: 8, legendary: 16 };
-const LANGUAGES = [GROUPS.python, GROUPS.rust, GROUPS.node, ['go', 'gofmt'], ['java', 'javac', 'mvn', 'gradle', 'kotlin'], ['ruby', 'gem', 'bundle', 'rails', 'irb'], ['gcc', 'g++', 'clang', 'clang++', 'cc'], ['php', 'composer'], ['ghc', 'cabal', 'stack'], ['zig'], ['swift'], ['dotnet', 'nuget', 'msbuild'], ['lua', 'luajit'], ['perl'], ['R', 'Rscript'], ['elixir', 'mix', 'iex'], ['julia']];
+const LANGUAGES = [GROUPS.python, GROUPS.rust, GROUPS.node, ['go', 'gofmt'], ['java', 'javac', 'mvn', 'gradle', 'kotlin'], ['ruby', 'gem', 'bundle', 'rails', 'irb'], ['gcc', 'g++', 'clang', 'clang++', 'cc'], ['php', 'composer'], ['ghc', 'cabal', 'stack'], ['zig'], ['swift', 'swiftc', 'xcodebuild'], ['dotnet', 'nuget', 'msbuild'], ['lua', 'luajit'], ['perl'], ['R', 'Rscript'], ['elixir', 'mix', 'iex'], ['julia']];
 
-// [name, tier, how it is earned, test]. x: { s: stats, t: time stats or null, n: count of names, linux, windows, ids }
+// [name, tier, how it is earned, test]. x: { s: stats, t: time stats or null, n: count of names, linux, windows, mac, ids }
 const LIST = [
   ['Hello, Shell', 'common', 'Run 100 commands', (x) => x.s.total >= 100],
   ['Five Figures', 'uncommon', 'Run 10,000 commands', (x) => x.s.total >= 10000],
@@ -32,7 +33,11 @@ const LIST = [
   ['Butterfingers', 'common', 'Make three different typos', (x) => x.s.typos.length >= 3],
   ['Train Spotter', 'common', 'Type sl', (x) => x.s.typos.some((t) => t.name === 'sl')],
   ['By The Way', 'common', 'Use Arch', (x) => x.ids.includes('arch')],
-  ['Dual Citizen', 'uncommon', 'Have Linux and Windows on one card', (x) => x.linux > 0 && x.windows > 0],
+  ['Think Differently', 'common', 'Use a Mac', (x) => x.mac > 0],
+  ['Regular at the Bar', 'uncommon', 'Run brew 200 times', (x) => x.n(['brew']) >= 200],
+  ['Wide Awake', 'common', 'Run caffeinate', (x) => x.n(['caffeinate']) > 0],
+  ['Dual Citizen', 'uncommon', 'Have two kinds of system on one card', (x) => [x.linux, x.windows, x.mac].filter(Boolean).length >= 2],
+  ['Full House', 'rare', 'Put Linux, Windows and macOS on one card', (x) => x.linux && x.windows && x.mac],
   ['Distro Hopper', 'uncommon', 'Put three distros on one card', (x) => x.linux >= 3],
   ['Show-Off', 'common', 'Run fastfetch or neofetch 20 times', (x) => x.n(['fastfetch', 'neofetch', 'screenfetch', 'pfetch', 'hyfetch']) >= 20],
 ];
@@ -46,8 +51,7 @@ const RANKS = [['Common', 0], ['Uncommon', 7], ['Rare', 14], ['Epic', 24], ['Leg
  *   `rank` is the rarity badge. It adds up the achievements; it does not compare people.
  */
 export function judge(stats, logos) {
-  const windows = logos.filter((l) => l.os === 'windows').length;
-  const x = { s: stats, t: stats.time, n: stats.count, windows, linux: logos.length - windows, ids: logos.map((l) => l.id) };
+  const x = { s: stats, t: stats.time, n: stats.count, ...countSystems(logos), ids: logos.map((l) => l.id) };
   const list = LIST.map(([name, tier, how, test]) => ({ name, tier, how, earned: Boolean(test(x)) }));
   const earned = list.filter((a) => a.earned).sort((a, b) => TIERS[b.tier] - TIERS[a.tier]);
   const points = earned.reduce((n, a) => n + TIERS[a.tier], 0);
@@ -60,7 +64,7 @@ const SKILLS = [
   ['Code', [...GROUPS.git, ...GROUPS.build, ...LANGUAGES.flat()], 0.16],
   ['Network', [...GROUPS.network, ...GROUPS.remote, 'curl', 'wget', 'Invoke-WebRequest', 'Invoke-RestMethod'], 0.12],
   ['Security', [...GROUPS.pentest, 'nmap', 'masscan', 'tcpdump', 'tshark', 'wireshark', 'openssl', 'gpg', 'ufw', 'iptables', 'nft'], 0.08],
-  ['System', [...GROUPS.systemd, ...GROUPS.processes, ...GROUPS.packages, ...GROUPS.registry, ...GROUPS.nix, 'mount', 'lsblk', 'dmesg', 'chmod', 'chown', 'crontab'], 0.14],
+  ['System', [...GROUPS.systemd, ...GROUPS.processes, ...GROUPS.packages, ...GROUPS.registry, ...GROUPS.macSettings, ...GROUPS.nix, 'mount', 'lsblk', 'dmesg', 'chmod', 'chown', 'crontab'], 0.14],
   ['Cloud', [...GROUPS.containers, 'terraform', 'tofu', 'ansible', 'ansible-playbook', 'vagrant', 'aws', 'gcloud', 'az', 'wsl'], 0.08],
   ['Text', [...GROUPS.vim, ...GROUPS.emacs, ...GROUPS.nano, ...GROUPS.manual, 'grep', 'rg', 'sed', 'awk', 'jq', 'yq', 'sort', 'uniq', 'cut', 'tr', 'wc', 'xargs', 'less', 'head', 'tail', 'diff', 'find', 'fzf', 'Select-String', 'findstr'], 0.16],
 ];

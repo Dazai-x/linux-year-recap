@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Linux year recap</title>
-  <meta name="description" content="Turn your shell history into a shareable card. Works with bash, zsh, fish, PowerShell and WSL. It runs in your browser and nothing is uploaded.">
+  <meta name="description" content="Turn your shell history into a shareable card. Works with bash, zsh, fish and PowerShell, on Linux, macOS, Windows and WSL. It runs in your browser and nothing is uploaded.">
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#0b0c0f">
   <meta name="color-scheme" content="dark">
@@ -36,7 +36,7 @@
 
     <section class="panel" aria-label="Options">
       <nav id="tabs" aria-label="Chapters">
-        <a href="#history">History</a><a href="#systems">System</a><a href="#content">Card</a><a href="#window">Window</a><a href="#commands">Commands</a><a href="#friends">Friends</a>
+        <a href="#history">History</a><a href="#window">Window</a><a href="#systems">System</a><a href="#content">Card</a><a href="#commands">Commands</a><a href="#friends">Friends</a>
       </nav>
       <div class="scroll" id="scroll" tabindex="-1">
 
@@ -63,11 +63,27 @@
           <p id="offline" class="hint" hidden>Ready offline. You can disconnect before you load anything.</p>
         </section>
 
+        <section id="window">
+          <h2>Window</h2>
+          <fieldset id="frame" class="picks frames"><legend class="sr">Window style</legend></fieldset>
+          <svg id="figure" viewBox="0 0 440 238" role="img" aria-label="Drawing of the window, with letters that match the settings below"></svg>
+          <fieldset id="condition" class="seg"><legend><i>A</i> Condition</legend></fieldset>
+          <fieldset id="glass" class="seg"><legend><i>B</i> Glass</legend></fieldset>
+          <fieldset id="shape" class="seg"><legend><i>C</i> Shape</legend></fieldset>
+          <fieldset id="colors" class="seg"><legend><i>D</i> Colour</legend></fieldset>
+          <fieldset id="font" class="seg"><legend><i>E</i> Font</legend></fieldset>
+          <label class="check"><i>F</i> Scanlines and glow <input id="effects" type="checkbox"></label>
+          <label class="check">Light in the room <input id="lamp" type="checkbox" checked></label>
+          <label class="check">Spider <input id="spiderOn" type="checkbox" checked></label>
+        </section>
+
         <section id="systems">
           <h2>System</h2>
           <p id="systemHint" class="hint"></p>
           <h3>Linux</h3>
           <div id="linux" class="tiles" role="group" aria-label="Linux distros"></div>
+          <h3>macOS</h3>
+          <div id="mac" class="tiles" role="group" aria-label="macOS versions"></div>
           <h3>Windows</h3>
           <div id="windows" class="tiles" role="group" aria-label="Windows versions"></div>
           <label class="check" id="wslBox">My Linux runs in WSL <input id="wsl" type="checkbox"></label>
@@ -121,20 +137,6 @@
           </details>
         </section>
 
-        <section id="window">
-          <h2>Window</h2>
-          <fieldset id="frame" class="picks frames"><legend class="sr">Window style</legend></fieldset>
-          <svg id="figure" viewBox="0 0 440 238" role="img" aria-label="Drawing of the window, with letters that match the settings below"></svg>
-          <fieldset id="condition" class="seg"><legend><i>A</i> Condition</legend></fieldset>
-          <fieldset id="glass" class="seg"><legend><i>B</i> Glass</legend></fieldset>
-          <fieldset id="shape" class="seg"><legend><i>C</i> Shape</legend></fieldset>
-          <fieldset id="colors" class="seg"><legend><i>D</i> Colour</legend></fieldset>
-          <fieldset id="font" class="seg"><legend><i>E</i> Font</legend></fieldset>
-          <label class="check"><i>F</i> Scanlines and glow <input id="effects" type="checkbox"></label>
-          <label class="check">Light in the room <input id="lamp" type="checkbox" checked></label>
-          <label class="check">Spider <input id="spiderOn" type="checkbox" checked></label>
-        </section>
-
         <section id="commands">
           <h2>Commands</h2>
           <label class="field tall">Command of the year
@@ -176,7 +178,7 @@
         </section>
 
         <footer>
-          <p>Not affiliated with any distro or with Microsoft. Logos come from <a href="https://github.com/fastfetch-cli/fastfetch">fastfetch</a> (MIT). <a href="/licenses.txt">Licences</a> <a href="/stats/">State of the Terminal</a></p>
+          <p>Not affiliated with any distro, Apple or Microsoft. Logos come from <a href="https://github.com/fastfetch-cli/fastfetch">fastfetch</a> (MIT). <a href="/licenses.txt">Licences</a> <a href="/stats/">State of the Terminal</a></p>
           <p>No trackers, no cookies, no uploads. The browser stops this page from uploading anything and from contacting other sites. <a href="https://github.com/Dazai-x/linux-year-recap" target="_blank" rel="noopener">Check the source code</a></p>
         </footer>
       </div>

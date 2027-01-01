@@ -15,7 +15,7 @@
 The statistics page at `/stats/` shows what everyone's terminals look like together. You can compare your year with it without sending anything, and add your numbers if you like.
 
 - Nothing is sent until you tick a box and press Send. The page shows the exact text first.
-- That text holds your distros, your shells, a rounded total, and rounded counts for a [fixed list of 50 commands](../src/core/share.js). No name, arguments, paths or dates.
+- That text holds your distros (every macOS version counts as just "macOS"), your shells, a rounded total, and rounded counts for a [fixed list of 51 commands](../src/core/share.js). No name, arguments, paths or dates.
 - The server adds the numbers to totals and keeps no copy, so nothing in the database is about one person. That also means a recap can't be taken back.
 - The public page starts at 10 recaps, hides groups smaller than 5, and changes only after 5 more recaps. Nobody can compare two versions to find one person's numbers.
 - Cloudflare hosts the site and sees visitors' addresses, like every host. To stop floods, the server remembers the address of a sender for an hour, in memory only. Addresses are never written to a database, and the Worker's logs are off.

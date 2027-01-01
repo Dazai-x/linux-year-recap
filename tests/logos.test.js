@@ -32,10 +32,11 @@ test('colours are read from the C source', () => {
 
 test('logos.json is consistent', () => {
   assert.ok(logos.length >= 15);
-  for (const id of ['arch', 'ubuntu', 'debian', 'fedora', 'kali', 'linuxmint']) assert.ok(logos.some((l) => l.id === id), id);
+  for (const id of ['arch', 'ubuntu', 'debian', 'fedora', 'kali', 'linuxmint', 'windows_11', 'macos', 'macos_27', 'macos_9']) assert.ok(logos.some((l) => l.id === id), id);
   for (const l of logos) {
     assert.equal(l.w, Math.max(...l.art.map((r) => r.length)), l.id);
     assert.equal(l.h, l.art.length);
+    assert.ok(['linux', 'windows', 'mac'].includes(l.os), l.id);
     l.art.forEach((row, y) => assert.equal(row.length, l.ink[y].length));
     assert.ok(Math.max(...l.ink.join('')) < l.colors.length);
     assert.ok(!/\$[1-9]/.test(l.art.join('\n')), `${l.id} has a leftover colour code`);

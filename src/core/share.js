@@ -1,3 +1,5 @@
+import { shareId } from './systems.js';
+
 // What a person can choose to add to the public statistics, and nothing else.
 // The page and the server use these same rules, so what the page shows is what
 // the server accepts.
@@ -9,14 +11,14 @@ export const DISTROS = {
   zorin: 'Zorin', garuda: 'Garuda', nobara: 'Nobara', steamos: 'SteamOS', pikaos: 'PikaOS', vanilla: 'Vanilla OS',
   ultramarine: 'Ultramarine', secureblue: 'secureblue', asahi: 'Asahi', artix: 'Artix', mx: 'MX', rocky: 'Rocky',
   elementary: 'elementary', linux: 'Linux', windows_11: 'Windows 11', windows_8: 'Windows 10', windows: 'Windows 7',
-  windows_95: 'Windows 95',
+  windows_95: 'Windows 95', macos: 'macOS',
 };
 export const SHELLS = { bash: 'bash', zsh: 'zsh', fish: 'fish', powershell: 'PowerShell', cmd: 'cmd' };
 
 /** The only commands that are ever counted. All of them are common, and none says much about a person. */
 export const COMMANDS = (
   'git docker podman kubectl ssh scp rsync curl wget vim nvim nano emacs code tmux python python3 pip node npm cargo go make gcc ls ' +
-  'cd cat grep rg find fzf sed awk rm mkdir sudo man systemctl journalctl htop btop ps kill pacman yay apt dnf flatpak nix nmap'
+  'cd cat grep rg find fzf sed awk rm mkdir sudo man systemctl journalctl htop btop ps kill pacman yay apt dnf flatpak nix brew nmap'
 ).split(' ');
 export const EDITORS = ['vim', 'nvim', 'nano', 'emacs', 'code'];
 
@@ -48,7 +50,7 @@ export function collect({ stats, systems, shells }) {
     if (n) commands[name] = n;
   }
   // In the order of the lists above, so not even your own order is shared.
-  return { distros: Object.keys(DISTROS).filter((id) => systems.includes(id)), shells: Object.keys(SHELLS).filter((id) => shells.includes(id)), total, commands };
+  return { distros: Object.keys(DISTROS).filter((id) => systems.some((s) => shareId(s) === id)), shells: Object.keys(SHELLS).filter((id) => shells.includes(id)), total, commands };
 }
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);

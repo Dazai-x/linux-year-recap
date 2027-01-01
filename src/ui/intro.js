@@ -27,8 +27,9 @@ const PLACES = {
   },
   mac: {
     name: 'macOS',
-    tree: folder('/Users/you', folder('Desktop'), folder('Documents'), file('.zsh_history', 'zsh'), file('.bash_history', 'bash')),
-    tip: 'Files that start with a dot are hidden. Press Cmd+Shift+. in the file chooser to see them.',
+    tree: folder('/Users/you', folder('Desktop'), folder('.local', folder('share', folder('fish', file('fish_history', 'fish')))), file('.bash_history', 'bash'), file('.zsh_history', 'zsh')),
+    tip: 'Files that start with a dot are hidden. Press Cmd+Shift+. in the file chooser to see them. Or press Cmd+Shift+G there and paste this:',
+    code: '~/.zsh_history',
   },
 };
 

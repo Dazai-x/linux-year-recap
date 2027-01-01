@@ -5,6 +5,7 @@ import { FRAMES, geometry } from './frames.js';
 import { commandFor, fmt, PAGES } from './pages.js';
 import { makePalette } from './palette.js';
 import { SHELLS } from '../core/share.js';
+import { countSystems } from '../core/systems.js';
 import { cleanWm } from '../core/wm.js';
 
 // adv: character width / font size. size: font size / row height.
@@ -23,18 +24,20 @@ const PERIODS = {
 /** Keeps the characters a username may have, so odd text can't get on the card. */
 export const cleanUser = (s) => s.replace(/[^A-Za-z0-9._-]/g, '').slice(0, 20);
 
-/** "Linux Year Recap", or Windows, or both. */
+/** "Linux Year Recap", "Linux + Mac Year Recap" and so on. */
 export function brandFor(logos) {
-  const windows = logos.filter((l) => l.os === 'windows').length;
-  return `${windows ? (windows === logos.length ? 'Windows' : 'Linux + Windows') : 'Linux'} Year Recap`;
+  const n = countSystems(logos);
+  const kinds = [n.linux && 'Linux', n.windows && 'Windows', n.mac && 'Mac'].filter(Boolean);
+  return `${kinds.length === 3 ? 'Triple Boot' : kinds.join(' + ')} Year Recap`;
 }
 
 /** "Arch + Kali", or "Ubuntu on WSL + Windows 11". */
 export function systemNames(logos, wsl) {
   const names = (os) => logos.filter((l) => l.os === os).map((l) => l.name).join(' + ');
-  if (!wsl || !names('linux')) return logos.map((l) => l.name).join(' + ');
+  // "macOS Tahoe + Sonoma": the second one can leave the first word out.
+  if (!wsl || !names('linux')) return logos.map((l, i) => (logos.slice(0, i).some((o) => o.os === 'mac') ? l.short ?? l.name : l.name)).join(' + ');
   const parts = [`${names('linux')} on WSL`, names('windows')].filter(Boolean);
-  return (logos[0].os === 'windows' ? parts.reverse() : parts).join(' + ');
+  return [...(logos[0].os === 'windows' ? parts.reverse() : parts), names('mac')].filter(Boolean).join(' + ');
 }
 
 function wrap(text, width) {
@@ -48,6 +51,7 @@ function wrap(text, width) {
 }
 
 function promptFor(user, logo, shells, root) {
+  if (logo.os === 'mac') return `${user}@mac ~ ${root ? '#' : '%'} `; // what zsh shows there
   if (logo.os !== 'windows') return `${user}@${logo.id}:~${root ? '#' : '$'} `;
   return `${shells.includes('powershell') ? 'PS ' : ''}C:\\Users\\${user}> `;
 }
@@ -94,7 +98,7 @@ export function buildScene({ page = 'overview', stats, awards, merged, logos, ti
     systems: duel?.mySystems ?? systemNames(logos, who.wsl),
     shells: who.shells.map((s) => SHELLS[s]).join(' + '),
     wm: cleanWm(who.wm ?? '').trim(),
-    windows: logos.some((l) => l.os === 'windows'),
+    mixed: logos.some((l) => l.os !== 'linux'),
     windowsShell: who.shells.every((s) => s === 'powershell' || s === 'cmd'),
     terminal: FRAMES[frame].name,
   });

@@ -13,7 +13,12 @@ const REPO = 'fastfetch-cli/fastfetch';
 const COMMIT = 'e81b6d421ef12ac20755ac45c59abff698555458';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// id is the .txt file name in src/logo/ascii/<first letter>/
+// A version of macOS: its short name, its colour, and the apple's six bands from top to bottom.
+function mac(short, accent, colors) {
+  return { os: 'mac', file: 'macos', short, accent, colors };
+}
+
+// id is the .txt file name in src/logo/ascii/<first letter>/, unless `file` says otherwise
 const DISTROS = [
   ['arch', 'Arch'],
   ['omarchy', 'Omarchy'],
@@ -54,6 +59,17 @@ const DISTROS = [
   ['windows_8', 'Windows 10', { os: 'windows', accent: 'cyan' }],
   ['windows', 'Windows 7', { os: 'windows', accent: 'green' }],
   ['windows_95', 'Windows 95', { os: 'windows', accent: 'cyan' }],
+  // One apple for every macOS, in colours picked for this site. `short` goes under the tile.
+  ['macos', 'macOS', { os: 'mac', accent: 'green' }],
+  ['macos_27', 'macOS Golden Gate', mac('Golden Gate', '#ff7448', ['#ffd9a0', '#ffb35c', '#ff8f45', '#ff6a3d', '#ee4f36', '#d2453f'])],
+  ['macos_26', 'macOS Tahoe', mac('Tahoe', '#6fcfff', ['#d9f6ff', '#a5e6ff', '#6fcfff', '#45b1ff', '#4a95ff', '#6a7bff'])],
+  ['macos_15', 'macOS Sequoia', mac('Sequoia', '#e0946a', ['#b6e58a', '#7cc96f', '#58b070', '#e0946a', '#cd7350', '#b5583c'])],
+  ['macos_14', 'macOS Sonoma', mac('Sonoma', '#93dc62', ['#e9f7a0', '#c4ec6f', '#93dc62', '#5cc46f', '#3fb090', '#3a94b4'])],
+  ['macos_13', 'macOS Ventura', mac('Ventura', '#ffc34d', ['#fff0a8', '#ffdf70', '#ffc34d', '#ffa53a', '#f78a3c', '#dd6b4c'])],
+  ['macos_12', 'macOS Monterey', mac('Monterey', '#cf7bf5', ['#ffc2f2', '#f096ec', '#cf7bf5', '#a97bff', '#8378ff', '#6284ff'])],
+  ['macos_11', 'macOS Big Sur', mac('Big Sur', '#ff6b86', ['#ff9aa8', '#ff6b86', '#e66bb0', '#b56be0', '#7c7cf8', '#4a9bff'])],
+  ['macos_x', 'OS X', { ...mac('OS X', '#9cc4ea', ['#eef3f8', '#d3dde8', '#b5c8dc', '#9bb4cc', '#86a1bd', '#728fae']), file: 'macos3' }],
+  ['macos_9', 'Mac OS 9', { os: 'mac', accent: 'blue', colors: ['cyan', 'blue', 'white'], file: 'macos_old' }],
 ];
 
 // fastfetch's FF_COLOR_FG_* macros, from src/common/color.h
@@ -152,10 +168,10 @@ async function main() {
   };
 
   const logos = [];
-  for (const [id, name, extra] of DISTROS) {
-    const dir = `src/logo/ascii/${id[0]}`;
-    const { art, ink } = parseArt(await load(`${dir}/${id}.txt`));
-    const { colors, accent } = parseColors(await load(`${dir}.inc`), id);
+  for (const [id, name, { file = id, ...extra } = {}] of DISTROS) {
+    const dir = `src/logo/ascii/${file[0]}`;
+    const { art, ink } = parseArt(await load(`${dir}/${file}.txt`));
+    const { colors, accent } = { ...parseColors(await load(`${dir}.inc`), file), ...extra };
     const w = Math.max(...art.map((l) => l.length));
     const used = Math.max(...ink.join('').split('').map(Number));
     if (used >= colors.length) throw new Error(`${id} uses colour ${used + 1} but defines ${colors.length}`);

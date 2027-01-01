@@ -2,13 +2,14 @@
 // it than most people do, so running nmap a lot beats running ls a lot. Only
 // visible stats are read, so a hidden command can't leak through a joke.
 import { editorWar } from './awards.js';
+import { countSystems } from './systems.js';
 import { clockText } from './time.js';
 
 const fmt = (n) => n.toLocaleString('en-US');
 const pct = (n) => `${Math.round(n * 100)}%`;
 
 // Roughly how much of an ordinary history each command takes. Anything not here counts as 0.4%.
-const TYPICAL = { ls: 0.11, cd: 0.13, git: 0.13, vim: 0.05, nvim: 0.05, nano: 0.02, clear: 0.05, cat: 0.04, sudo: 0.08, exit: 0.02, grep: 0.02, rm: 0.02, docker: 0.03, npm: 0.03, python: 0.02, python3: 0.02, ssh: 0.02, curl: 0.015, make: 0.015, apt: 0.02, pacman: 0.02, './script': 0.02, code: 0.015, echo: 0.015, dir: 0.05, cls: 0.04 };
+const TYPICAL = { ls: 0.11, cd: 0.13, git: 0.13, vim: 0.05, nvim: 0.05, nano: 0.02, clear: 0.05, cat: 0.04, sudo: 0.08, exit: 0.02, grep: 0.02, rm: 0.02, docker: 0.03, npm: 0.03, python: 0.02, python3: 0.02, ssh: 0.02, curl: 0.015, make: 0.015, apt: 0.02, pacman: 0.02, './script': 0.02, code: 0.015, echo: 0.015, dir: 0.05, cls: 0.04, brew: 0.015, open: 0.015 };
 
 // command -> lines, best first. {n} is the count.
 const LINES = {
@@ -56,7 +57,26 @@ const LINES = {
   apt: ['You ran apt {n} times. The restart is still pending.'],
   dnf: ['You ran dnf {n} times. The metadata is still downloading.'],
   emerge: ['You ran emerge {n} times. One of them has finished.'],
-  brew: ['You ran brew {n} times. It updated itself first. It always does.'],
+  brew: ['You ran brew {n} times. It updated itself first. It always does.', 'brew, {n} times. You came for one package and left with Python.'],
+  port: ['You ran port {n} times. Somebody still remembers MacPorts.'],
+  mas: ['You ran mas {n} times to avoid opening the App Store. Understandable.'],
+  open: ['You ran open {n} times. The Dock was right there.', 'open, {n} times. Mostly "open .", because you got lost.'],
+  pbcopy: ['You ran pbcopy {n} times. Selecting text was always an option.'],
+  pbpaste: ['You ran pbpaste {n} times. Ctrl+V, but with principles.'],
+  defaults: ['You ran defaults {n} times. Apple hid those settings for a reason.'],
+  caffeinate: ['You ran caffeinate {n} times. Your Mac has not slept since.'],
+  launchctl: ['You ran launchctl {n} times. You miss systemd. Nobody says that.'],
+  softwareupdate: ['You ran softwareupdate {n} times. "About a minute remaining."'],
+  diskutil: ['You ran diskutil {n} times. System Data still takes up half the disk.'],
+  mdfind: ['You ran mdfind {n} times. Spotlight found everything except the file.'],
+  osascript: ['You ran osascript {n} times. tell application "You" to stop.'],
+  say: ['You ran say {n} times. In a quiet office, we assume.'],
+  xcodebuild: ['You ran xcodebuild {n} times. The fix was deleting DerivedData.'],
+  'xcode-select': ['You ran xcode-select {n} times. macOS updated itself again, then.'],
+  swift: ['You ran swift {n} times. The compiler could not type-check this roast in time.'],
+  pod: ['You ran pod {n} times. One more "pod install" will surely fix it.'],
+  codesign: ['You ran codesign {n} times. Apple is still not sure about you.'],
+  yabai: ['You ran yabai {n} times and turned half of the Mac\'s security off for it.'],
   nix: ['You ran nix {n} times to avoid installing one package.'],
   'nixos-rebuild': ['You rebuilt your whole system {n} times to change a font.'],
   flatpak: ['You ran flatpak {n} times. That calculator is 900 MB now.'],
@@ -120,6 +140,16 @@ const SYSTEMS = {
   steamos: 'SteamOS. That is a games console with a terminal in it.',
   windows_95: 'Windows 95. It is now safe to turn off your computer.',
   windows_11: 'Windows 11 and a terminal. Copilot would like a word.',
+  macos: 'A Mac. The most expensive way to run zsh.',
+  macos_27: 'Golden Gate. It took a whole new macOS to fix the last one.',
+  macos_26: 'Tahoe. Everything is made of glass, and you opened a terminal.',
+  macos_15: 'Sequoia. "Terminal" would like to access this joke. Allow?',
+  macos_14: 'Sonoma. You clicked the wallpaper and every window ran away.',
+  macos_13: 'Ventura. You are still looking for that one setting.',
+  macos_12: 'Monterey. "Remind me tomorrow", every day since 2022.',
+  macos_11: 'Big Sur. Your Mac is so old that it has earned its rest.',
+  macos_x: 'OS X. All the big cats have retired, except yours.',
+  macos_9: 'Mac OS 9 has no terminal. We have questions about this history.',
 };
 
 const TOO_FEW = ({ total }) => total < 50 && [7, `Only ${fmt(total)} commands. What did you do, and who told you to delete it?`];
@@ -140,14 +170,20 @@ const HABITS = [
   (s) => { const [a, b] = editorWar(s).sides; return b.count >= 10 && [2.3 + b.count / (a.count + b.count), `${a.name} ${fmt(a.count)} times, ${b.name} ${fmt(b.count)} times. Pick a side. Both sides hate you.`]; },
   (s) => { const part = s.count(['ls', 'cd', 'pwd', 'll', 'la', 'dir']) / s.total; return part >= 0.35 && [Math.min(3.2, part * 5), `${pct(part)} of your commands were just looking around. That is not work, that is a walk.`]; },
   (s) => s.total >= 1500 && !s.hides('man') && !s.count(['man', 'tldr', 'help', 'info']) && [2.2, `${fmt(s.total)} commands and not one man page. Bold.`],
-  ({ distinct, total }) => total >= 800 && distinct < 15 && [2.5, `${distinct} different commands all year. Linux ships with a few more.`],
+  ({ distinct, total }) => total >= 800 && distinct < 15 && [2.5, `${distinct} different commands all year. Your system ships with a few more.`],
   ({ distinct }) => distinct >= 200 && [2.4, `${fmt(distinct)} different commands. Was that you, or the cat?`],
   ({ rarest }) => rarest?.count === 1 && [1.9, `You ran ${rarest.name} exactly once. We should talk about what happened that day.`],
   TOO_FEW,
   ({ total }) => total >= 40000 && [3, `${fmt(total)} commands. The keyboard has asked for a transfer.`],
   (s, ids, os) => os.linux >= 3 && [2.6, 'Three distros on one card. Not one of them is configured.'],
-  (s, ids, os) => os.linux > 0 && os.windows > 0 && [2, 'Linux and Windows on one card. At least one of them is jealous.'],
+  (s, ids, os) => os.linux > 0 && os.windows > 0 && !os.mac && [2, 'Linux and Windows on one card. At least one of them is jealous.'],
+  (s, ids, os) => os.linux > 0 && os.mac > 0 && !os.windows && [2, 'Linux and a Mac. One for your principles, one for the battery.'],
+  (s, ids, os) => os.windows > 0 && os.mac > 0 && !os.linux && [2, 'Windows and macOS on one card. You own every charger ever made.'],
+  (s, ids, os) => os.linux > 0 && os.windows > 0 && os.mac > 0 && [2.7, 'Linux, Windows and macOS. You press the wrong copy shortcut on all three.'],
 ];
+
+// Linux can have these too, and there they mean something else.
+const ONLY_ON_MAC = new Set(['open', 'say', 'port', 'defaults']);
 
 /**
  * Every roast that applies, the most fitting first. Always has at least one.
@@ -165,11 +201,11 @@ export function roasts(stats, logos = []) {
   };
   if (total) {
     if (stats.sudo) judge('sudo', stats.sudo);
-    for (const { name, count } of stats.visible) if (name !== 'sudo') judge(name, count);
-    const windows = logos.filter((l) => l.os === 'windows').length;
+    const os = countSystems(logos);
+    for (const { name, count } of stats.visible) if (name !== 'sudo' && (os.mac || !ONLY_ON_MAC.has(name))) judge(name, count);
     for (const habit of HABITS) {
       if (total < 50 && habit !== TOO_FEW) continue; // a handful of commands says nothing about anyone
-      const hit = habit(stats, logos, { windows, linux: logos.length - windows });
+      const hit = habit(stats, logos, os);
       if (hit) found.push(hit);
     }
     logos.forEach((l, i) => { if (Object.hasOwn(SYSTEMS, l.id)) found.push([1.3 - i * 0.2, SYSTEMS[l.id]]); });

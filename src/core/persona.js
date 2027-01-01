@@ -37,9 +37,13 @@ const HABITS = [
   [['Curl Gambler'], ['curl', 'wget'], 0.08, 'fetched things from the internet'],
   [['Deletion Enthusiast'], ['rm', 'rmdir', 'shred', 'del', 'Remove-Item'], 0.06, 'deleted something'],
   [['WSL Double Agent'], GROUPS.wsl, 0.02, 'crossed into WSL'],
+  [['Homebrew Sommelier', 'Cask Strength'], GROUPS.brew, 0.05, 'were poured from Homebrew'],
+  [['Xcode Hostage', 'Derived Data Hoarder'], GROUPS.xcode, 0.05, 'fed Xcode'],
+  [['Finder Refugee', 'Pasteboard Courier'], GROUPS.mac, 0.05, 'moved things between the terminal and the Mac'],
+  [['Defaults Write Addict', 'Plist Whisperer'], GROUPS.macSettings, 0.03, 'changed settings macOS would rather hide'],
   [['Registry Surgeon', 'Blue Screen Historian'], GROUPS.registry, 0.05, 'operated on Windows itself'],
 ];
-const OTHERS = ['Suspiciously Clean History', 'Professional Distro Hopper', 'WSL Double Agent', 'Dual Boot Diplomat', 'Verb-Noun Enthusiast', 'Sudo Addict', 'Root Of All Evil', 'Nocturnal Daemon', '3 AM Sysadmin', 'Cron Before Coffee', 'Weekend Kernel Hacker', 'Uptime Purist', 'Typo Artisan', 'gti Racing Driver', 'Human Man Page', 'Certified Terminal Dweller'];
+const OTHERS = ['Suspiciously Clean History', 'Professional Distro Hopper', 'WSL Double Agent', 'Dual Boot Diplomat', 'Hackintosh Suspect', 'Dongle Diplomat', 'Triple Boot Tyrant', 'Verb-Noun Enthusiast', 'Sudo Addict', 'Root Of All Evil', 'Nocturnal Daemon', '3 AM Sysadmin', 'Cron Before Coffee', 'Weekend Kernel Hacker', 'Uptime Purist', 'Typo Artisan', 'gti Racing Driver', 'Human Man Page', 'Certified Terminal Dweller'];
 
 /** Every title there is, for people who want to browse. */
 export const TITLES = [...new Set([...HABITS.flatMap(([titles]) => titles), ...OTHERS])].sort();
@@ -52,12 +56,15 @@ export const TITLE_LENGTH = 28;
 export const cleanTitle = (s) => String(s).replace(/[^ -~\u00a1-\u00ff]/g, '').replace(/\s+/g, ' ').trimStart().slice(0, TITLE_LENGTH);
 
 /** Every title this history earns, best match first. Always has at least one. */
-export function earnedTitles(stats, { linux = 1, windows = 0, wsl = false } = {}) {
+export function earnedTitles(stats, { linux = 1, windows = 0, mac = 0, wsl = false } = {}) {
   const { total, time, typos } = stats;
   const found = [];
   const add = (score, why, ...titles) => { if (score >= 1) titles.forEach((title) => found.push({ title, why, score })); };
   if (total) add(total < 50 ? 9 : 0, `Only ${fmt(total)} commands. What happened to the rest?`, 'Suspiciously Clean History');
   add(linux >= 3 ? 1.7 : 0, `${linux} distros on one card.`, 'Professional Distro Hopper');
+  if (linux && windows && mac) add(1.75, 'Linux, Windows and macOS on one card.', 'Triple Boot Tyrant');
+  else if (linux && mac) add(1.6, 'Linux and macOS on one card. Apple would like to see the hardware.', 'Hackintosh Suspect');
+  else if (windows && mac) add(1.6, 'Windows and macOS on one card, joined by an adapter.', 'Dongle Diplomat');
   if (linux && windows) {
     if (wsl) add(1.65, 'Linux inside, Windows outside.', 'WSL Double Agent');
     else add(1.6, 'Linux and Windows on one card, at peace.', 'Dual Boot Diplomat');
@@ -68,6 +75,7 @@ export function earnedTitles(stats, { linux = 1, windows = 0, wsl = false } = {}
   const sudo = share(stats.sudo ?? 0);
   add(sudo / 0.12, `${pct(sudo)} of your commands ran as root.`, 'Sudo Addict', 'Root Of All Evil');
   for (const [titles, commands, bar, did] of HABITS) {
+    if (commands === GROUPS.mac && !mac) continue; // open and say can be someone's own words on Linux
     const part = share(stats.count(commands));
     add(part / bar, `${pct(part)} of your commands ${did}.`, ...titles);
   }

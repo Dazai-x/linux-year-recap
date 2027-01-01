@@ -48,6 +48,7 @@ Every card shows the address of the site it was made on. To print another one, s
 | `src/pixels.js` | The palette of all the pixel art |
 | `scripts/build-cursors.mjs` | Draws the mouse pointers in `src/ui/cursors` |
 | `scripts/build-letters.py` | Makes those shapes, `src/data/letters.json`, from the fonts. Run it after changing a font |
+| `src/core/systems.js` | Tells Linux, Windows and macOS apart |
 | `scripts/build-logos.mjs` | Builds `src/data/logos.json` from fastfetch |
 
 **How commands are counted.** Every program run counts once, so `cat x | grep y` is two commands. `sudo pacman` counts as `pacman` and adds one to the sudo count. A path outside the system folders counts as `./script`. "Command of the year" skips everyday commands such as `ls` and `cd`.

@@ -6,19 +6,28 @@ import { KNOWN } from '../src/core/known.js';
 import { parseHistory } from '../src/core/parse.js';
 import { collect, COMMANDS, DISTROS, EDITORS, fromHash, isShareable, LEAST, MAX_BYTES, MOST, round2, season, SHELLS, toHash } from '../src/core/share.js';
 import { computeStats } from '../src/core/stats.js';
+import { shareId } from '../src/core/systems.js';
 
 const good = () => ({ distros: ['arch', 'kali'], shells: ['zsh'], total: 13000, commands: { git: 1000, sudo: 1400, nmap: 1400 } });
 
 test('the list is short, fixed, and holds only well-known commands', () => {
-  assert.equal(COMMANDS.length, 50);
-  assert.equal(new Set(COMMANDS).size, 50);
+  assert.equal(COMMANDS.length, 51);
+  assert.equal(new Set(COMMANDS).size, 51);
   for (const name of [...COMMANDS, ...EDITORS]) assert.ok(KNOWN.has(name), name);
   assert.ok(EDITORS.every((name) => COMMANDS.includes(name)));
 });
 
 test('it knows every system the site has', () => {
   const { logos } = JSON.parse(readFileSync(new URL('../src/data/logos.json', import.meta.url)));
-  assert.deepEqual(DISTROS, Object.fromEntries(logos.map((l) => [l.id, l.name])));
+  assert.deepEqual(DISTROS, Object.fromEntries(logos.filter((l) => shareId(l.id) === l.id).map((l) => [l.id, l.name])));
+  for (const l of logos) assert.ok(Object.hasOwn(DISTROS, shareId(l.id)), l.id);
+});
+
+test('which macOS you run is not shared, only that it is one', () => {
+  const data = collect({ ...card(), systems: ['macos_26', 'macos_9', 'arch'] });
+  assert.deepEqual(data.distros, ['arch', 'macos']);
+  assert.ok(isShareable(data));
+  assert.ok(!isShareable({ ...data, distros: ['macos_26'] }));
 });
 
 test('numbers keep two digits', () => {

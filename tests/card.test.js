@@ -100,6 +100,18 @@ test('Windows systems change the prompt, the labels and the name plate', () => {
   assert.equal(brandFor([by('arch'), by('windows_11')]), 'Linux + Windows Year Recap');
 });
 
+test('Macs have their own prompt, label and name plate', () => {
+  const mac = scene({ ids: ['macos_26'], who: { user: 'tux', shells: ['zsh'], period: 'recent' } });
+  assert.match(drawn(mac), /tux@mac ~ % /);
+  assert.match(drawn(mac), /System: /);
+  assert.equal(mac.brand, 'Mac Year Recap');
+  assert.equal(brandFor([by('arch'), by('macos')]), 'Linux + Mac Year Recap');
+  assert.equal(brandFor([by('macos'), by('windows_11')]), 'Windows + Mac Year Recap');
+  assert.equal(brandFor([by('macos'), by('windows_11'), by('arch')]), 'Triple Boot Year Recap');
+  assert.equal(systemNames([by('macos_26'), by('macos_14')]), 'macOS Tahoe + Sonoma');
+  assert.equal(systemNames([by('windows_11'), by('ubuntu'), by('macos_26')], true), 'Windows 11 + Ubuntu on WSL + macOS Tahoe');
+});
+
 test('WSL belongs to the Linux side', () => {
   assert.equal(systemNames([by('ubuntu'), by('windows_11')], true), 'Ubuntu on WSL + Windows 11');
   assert.equal(systemNames([by('windows_11'), by('arch'), by('kali')], true), 'Windows 11 + Arch + Kali on WSL');
@@ -201,6 +213,7 @@ test('every window can be closed: its button lies on the frame, never on the car
     assert.equal(spots.length, frame === 'win11' ? 2 : 1);
     for (const s of spots) {
       const r = s.size / 2;
+      if (FRAMES[frame].lights) assert.ok(s.x < x + w * 0.1, `${frame}: a Mac has it on the left`);
       assert.ok(s.x - r >= x && s.x + r <= x + w && s.y - r >= y && s.y + r <= y + h, `${frame} ${shape}: on the frame`);
       assert.ok(FRAMES[frame].crt ? s.y - r > sy + sh : s.y + r <= sy, `${frame} ${shape}: off the card`);
     }

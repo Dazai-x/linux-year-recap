@@ -22,10 +22,10 @@ function names({ user, period, title }) {
 }
 
 function head(x) {
-  const { stats, windows } = x;
+  const { stats, mixed } = x;
   const rows = [
     ...names(x),
-    kv(windows ? 'System' : 'Distro', [x.systems, 'text']),
+    kv(mixed ? 'System' : 'Distro', [x.systems, 'text']),
     kv('Shell', [x.shells, 'text']),
     ...(x.wm ? [wm(x.wm)] : []),
     kv('Commands', [fmt(stats.total), 'text']),
@@ -80,7 +80,7 @@ function trophies(x) {
 /** The fields of the real thing, filled with this year's numbers. */
 function neofetch(x) {
   const { stats, user, period, title } = x;
-  const packages = ['pacman', 'yay', 'paru', 'apt', 'apt-get', 'dnf', 'zypper', 'emerge', 'flatpak', 'snap', 'brew', 'nix', 'winget', 'choco', 'scoop']
+  const packages = ['pacman', 'yay', 'paru', 'apt', 'apt-get', 'dnf', 'zypper', 'emerge', 'flatpak', 'snap', 'brew', 'port', 'mas', 'nix', 'winget', 'choco', 'scoop']
     .map((name) => [name, stats.count([name])]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 2);
   const editor = stats.visible.find((c) => [...GROUPS.vim, ...GROUPS.nano, ...GROUPS.emacs, 'hx', 'code', 'notepad'].includes(c.name));
   const speed = (c) => `${c.name} @ ${(c.count / 1000).toFixed(2)}GHz`;

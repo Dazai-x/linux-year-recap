@@ -177,7 +177,8 @@ function parseListing(text, add, budget) {
 /**
  * @param {string} text
  * @param {{filename?: string, now?: number}} [options] now is in epoch seconds
- * @returns {{shell: string, entries: number, commands: {n: string|null, t: number|null, s: boolean}[], secrets: object[]}}
+ * `guessed` means that nothing said which shell it was.
+ * @returns {{shell: string, guessed: boolean, entries: number, commands: {n: string|null, t: number|null, s: boolean}[], secrets: object[]}}
  *   secrets: what findSecrets() found, already masked
  */
 export function parseHistory(text, { filename = '', now = Date.now() / 1000 } = {}) {
@@ -193,6 +194,6 @@ export function parseHistory(text, { filename = '', now = Date.now() / 1000 } = 
   };
   const parser = { zsh: parseZsh, fish: parseFish, bash: parseBash, listing: parseListing, plain: parsePlain, powershell: parseWindows, cmd: parseWindows }[format];
   parser(text, add, { left: JOIN_BUDGET });
-  const shell = ['zsh', 'fish', 'bash', 'powershell', 'cmd'].includes(format) ? format : /fish|zsh/.exec(filename)?.[0] ?? 'bash';
-  return { shell, entries, commands, secrets: findSecrets(text, format) };
+  const shell = ['zsh', 'fish', 'bash', 'powershell', 'cmd'].includes(format) ? format : /fish|zsh|bash/.exec(filename)?.[0];
+  return { shell: shell ?? 'bash', guessed: !shell, entries, commands, secrets: findSecrets(text, format) };
 }

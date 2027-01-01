@@ -1,4 +1,4 @@
-import { HOUSEKEEPING, KNOWN } from './known.js';
+import { GROUPS, HOUSEKEEPING, KNOWN } from './known.js';
 import { SCRIPT_LABEL } from './shell.js';
 import { Clock, moment } from './time.js';
 import { findTypos, rarest } from './typos.js';
@@ -89,8 +89,17 @@ const PACKAGE_MANAGERS = {
   winget: 'windows_11', choco: 'windows_11', scoop: 'windows_11',
 };
 
-/** Guesses the system from the package manager used most, or null. */
+// Commands that only a Mac has. Left out: open, say and others that Linux can have too.
+const MAC_ONLY = [...GROUPS.macSettings, 'pbcopy', 'pbpaste', 'sw_vers', 'mdfind', 'mdls', 'osascript', 'caffeinate', 'xcodebuild', 'xcrun', 'xcode-select', 'codesign', 'screencapture', 'qlmanage', 'system_profiler', 'mas', 'yabai', 'skhd', 'aerospace'];
+
+/** Did this history come from some Linux, even if it doesn't say which? */
+export const looksLinux = (stats) => stats.count([...GROUPS.packages.filter((c) => !/^(brew|winget|choco|scoop|Install-.*)$/.test(c)), ...GROUPS.systemd, 'nixos-rebuild', 'lsblk', 'xdg-open']) > 0;
+
+/** Guesses the system from commands that only one of them has, or null. */
 export function guessDistro(stats) {
+  const mac = stats.count(MAC_ONLY);
+  // Homebrew runs on Linux too, so on its own it only counts when nothing else says Linux.
+  if (mac ? !looksLinux(stats) || mac > stats.count(Object.keys(PACKAGE_MANAGERS)) : stats.count(['brew']) && !looksLinux(stats)) return 'macos';
   const best = Object.keys(PACKAGE_MANAGERS)
     .map((pm) => [pm, stats.count([pm])])
     .sort((a, b) => b[1] - a[1])[0];

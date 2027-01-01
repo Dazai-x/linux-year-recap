@@ -11,9 +11,9 @@ const line = (d, thin) => el('path', { d, class: thin ? 'thin' : 'line' });
 
 /**
  * @param {SVGElement} svg
- * @param {{ratio: number, shape: string, crt: boolean, fisheye: boolean, condition: string, effects: boolean}} o
+ * @param {{ratio: number, shape: string, crt: boolean, lights: boolean, fisheye: boolean, condition: string, effects: boolean}} o
  */
-export function drawDiagram(svg, { ratio, shape, crt, fisheye, condition, effects }) {
+export function drawDiagram(svg, { ratio, shape, crt, lights, fisheye, condition, effects }) {
   const h = Math.min(168, 214 / ratio);
   const w = h * ratio;
   const [x, y] = [220 - w / 2, 22 + (168 - h) / 2];
@@ -40,7 +40,8 @@ export function drawDiagram(svg, { ratio, shape, crt, fisheye, condition, effect
   } else {
     [sx, sy, sw, sh] = [x, y + 20, w, h - 20];
     parts.push(el('rect', { x, y, width: w, height: h, rx: 4, class: 'line' }), line(`M${x} ${y + 20}h${w}`));
-    parts.push(line(`M${x + w - 44} ${y + 10}h8M${x + w - 28} ${y + 6}h8v8h-8zM${x + w - 12} ${y + 6}l8 8m0 -8l-8 8`));
+    if (lights) for (const i of [0, 1, 2]) parts.push(el('circle', { cx: x + 14 + i * 13, cy: y + 10, r: 4, class: 'line' }));
+    else parts.push(line(`M${x + w - 44} ${y + 10}h8M${x + w - 28} ${y + 6}h8v8h-8zM${x + w - 12} ${y + 6}l8 8m0 -8l-8 8`));
   }
   // The text on the screen
   const [tx, ty] = [sx + sw * 0.09, sy + sh * 0.2];

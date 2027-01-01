@@ -1,4 +1,4 @@
-// The things a card can be shown in: two CRT monitors and six terminal windows.
+// The things a card can be shown in: three CRT monitors and nine terminal windows.
 // Every frame says where its screen goes and draws everything around it.
 import { mix } from './palette.js';
 import { pen, writeLine } from './type.js';
@@ -19,11 +19,15 @@ const WINDOW = { crt: false, edge: 40, pad: [44, 34], effects: false, font: 'jet
 export const FRAMES = {
   crt: { ...CRT, name: 'CRT', plastic: ['#ece5d3', '#d9d0ba', '#b9af97'], slope: ['#857b66', '#a59b84', '#d8cfb9'], aged: ['#e6d5a3', '#cdb77f', '#9c8552'], agedSlope: ['#6f5f3a', '#8f7c4e', '#bba66c'], line: '70,58,35', label: '#5a503b', knob: ['#f3ecdc', '#a89e86'] },
   noir: { ...CRT, name: 'Black CRT', plastic: ['#3c3e44', '#26282d', '#16171b'], slope: ['#0b0c0e', '#17181c', '#383b42'], aged: ['#4a463f', '#302d29', '#1c1a18'], agedSlope: ['#0b0a09', '#191714', '#3b372f'], line: '0,0,0', label: '#a7abb5', knob: ['#5a5d66', '#212329'] },
+  imac: { ...CRT, name: 'iMac G3', stripes: true, plastic: ['#a9e9ea', '#3fb9c4', '#1a8292'], slope: ['#87989b', '#b4c3c6', '#e9f1f1'], aged: ['#b5d9c8', '#5aa69c', '#2d6f6c'], agedSlope: ['#6d7a70', '#97a394', '#cbd0b9'], line: '6,58,68', label: '#0a4450', knob: ['#f1fcfc', '#9acfd4'] },
   win11: { ...WINDOW, name: 'Windows 11', inset: [2, 70, 2, 2], radius: 16, bg: '#0c0c0f', alpha: 0.84 },
   winxp: { ...WINDOW, name: 'Windows XP', inset: [8, 58, 8, 8], radius: 0, bg: '#000000', alpha: 1 },
   win95: { ...WINDOW, name: 'Windows 95', inset: [12, 64, 12, 12], radius: 0, bg: '#000000', alpha: 1, font: 'vt323' },
   gnome: { ...WINDOW, name: 'GNOME', inset: [2, 72, 2, 2], radius: 24, bg: '#1d1d20', alpha: 0.97 },
   plasma: { ...WINDOW, name: 'KDE Plasma', inset: [2, 58, 2, 2], radius: 10, bg: '#1b1e22', alpha: 0.9 },
+  macos: { ...WINDOW, name: 'macOS', lights: true, inset: [2, 60, 2, 2], radius: 24, bg: '#17171a', alpha: 0.9 },
+  aqua: { ...WINDOW, name: 'OS X Aqua', lights: true, inset: [2, 52, 2, 2], radius: 0, bg: '#000000', alpha: 0.88 },
+  mac9: { ...WINDOW, name: 'Mac OS 9', lights: true, inset: [13, 58, 13, 13], radius: 0, bg: '#000000', alpha: 1, font: 'vt323' },
   hypr: { ...WINDOW, name: 'Hyprland', edge: 30, inset: [5, 91, 5, 5], radius: 20, bg: '#0d0e16', alpha: 0.72 },
 };
 
@@ -48,6 +52,9 @@ export function offSwitches(frame, { outer: [x, y, w, h], screen: [sx, sy, sw, s
     win95: [{ x: x + w - 34, y: y + 31, size: 38 }],
     gnome: [{ x: x + w - 42, y: y + 36, size: 44 }],
     plasma: [{ x: x + w - 32, y: y + 29, size: 32 }],
+    macos: [{ x: x + 38, y: y + 31, size: 30 }],
+    aqua: [{ x: x + 34, y: y + 26, size: 30 }],
+    mac9: [{ x: x + 33, y: y + 31, size: 32 }],
     hypr: [{ x: x + w - 34, y: y + 27, size: 38 }],
   }[frame];
 }
@@ -98,6 +105,14 @@ function crt(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }, gla
   box(g, x, y, w, h, 40);
   g.fill();
   g.restore();
+  if (f.stripes) { // fine ribs under see-through plastic
+    g.save();
+    box(g, x, y, w, h, 40);
+    g.clip();
+    g.fillStyle = 'rgba(255,255,255,.13)';
+    for (let i = x; i < x + w; i += 9) g.fillRect(i, y, 3, h);
+    g.restore();
+  }
   g.lineWidth = 3;
   g.strokeStyle = vertical(g, y, y + h, 'rgba(255,255,255,.8)', 'rgba(255,255,255,.1)', line(0.5));
   box(g, x + 1.5, y + 1.5, w - 3, h - 3, 39);
@@ -401,6 +416,102 @@ const DRAW = {
     g.fillRect(x + 2, y + 55, w - 4, 3);
     cut(g, screen, f.radius);
   },
+  macos(g, scene, f, { outer, screen }) {
+    const [x, y, w] = outer;
+    pane(g, outer, f.radius, '#2c2c31', 'rgba(255,255,255,.22)');
+    ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => {
+      g.fillStyle = c;
+      g.beginPath();
+      g.arc(x + 38 + i * 33, y + 31, 11.5, 0, 7);
+      g.fill();
+      g.strokeStyle = 'rgba(0,0,0,.22)';
+      g.lineWidth = 1.5;
+      g.stroke();
+    });
+    const half = pen(g, 'heavy', 25).width(scene.brand) / 2;
+    const fx = x + w / 2 - half - 22;
+    g.fillStyle = '#3f9be8'; // the folder in front of the title
+    box(g, fx, y + 20, 13, 8, 2.5);
+    g.fill();
+    g.fillStyle = vertical(g, y + 23, y + 42, '#7cc8ff', '#4aa9f5');
+    box(g, fx, y + 23, 27, 19, 3);
+    g.fill();
+    label(g, scene.brand, x + w / 2 + 17, y + 31, { size: 25, weight: 700, align: 'center', color: '#dcdce1' });
+    cut(g, screen, f.radius);
+  },
+  aqua(g, scene, f, { outer: [x, y, w, h], screen }) {
+    const bar = 52;
+    g.save();
+    shadow(g, 30, 10, 'rgba(0,0,0,.6)');
+    g.fillStyle = '#8c8c8c';
+    box(g, x, y, w, h, [16, 16, 0, 0]);
+    g.fill();
+    g.restore();
+    g.save();
+    box(g, x + 1, y + 1, w - 2, bar - 1, [15, 15, 0, 0]);
+    g.clip();
+    g.fillStyle = vertical(g, y, y + bar, '#ffffff', '#ececec', '#d3d3d3');
+    g.fillRect(x, y, w, bar);
+    g.fillStyle = 'rgba(110,120,135,.13)'; // pinstripes
+    for (let i = 4; i < bar; i += 6) g.fillRect(x, y + i, w, 2.5);
+    g.fillStyle = '#8f8f8f';
+    g.fillRect(x, y + bar - 2, w, 2);
+    g.restore();
+    [['#ff8d80', '#d8281c'], ['#ffdf80', '#e39a10'], ['#a8ee7c', '#3ba31c']].forEach(([light, deep], i) => { // drops of gel
+      const [cx, cy] = [x + 34 + i * 34, y + 26];
+      const gel = g.createRadialGradient(cx, cy + 7, 1, cx, cy, 13);
+      gel.addColorStop(0, light);
+      gel.addColorStop(1, deep);
+      g.fillStyle = gel;
+      g.beginPath();
+      g.arc(cx, cy, 12, 0, 7);
+      g.fill();
+      g.strokeStyle = 'rgba(40,20,10,.5)';
+      g.lineWidth = 1.5;
+      g.stroke();
+      g.fillStyle = vertical(g, cy - 11, cy, 'rgba(255,255,255,.95)', 'rgba(255,255,255,.1)');
+      g.beginPath();
+      g.ellipse(cx, cy - 5.5, 7.5, 4.8, 0, 0, 7);
+      g.fill();
+    });
+    label(g, scene.brand, x + w / 2, y + 27.5, { size: 26, weight: 700, align: 'center', color: 'rgba(255,255,255,.9)' });
+    label(g, scene.brand, x + w / 2, y + 26, { size: 26, weight: 700, align: 'center', color: '#26282c' });
+    cut(g, screen, 0);
+  },
+  mac9(g, scene, f, { outer: [x, y, w, h], screen: [sx, sy, sw, sh] }) {
+    const edge = (bx, by, bw, bh, a, b, d = 2.5) => {
+      strokes(g, a, d, [bx, by + bh, bx, by, bx + bw, by]);
+      strokes(g, b, d, [bx + bw, by, bx + bw, by + bh, bx, by + bh]);
+    };
+    g.fillStyle = '#111111';
+    g.fillRect(x, y, w, h);
+    g.fillStyle = '#cdcdcd';
+    g.fillRect(x + 2, y + 2, w - 4, h - 4);
+    edge(x + 3.5, y + 3.5, w - 7, h - 7, '#ffffff', '#8a8a8a');
+    const half = pen(g, 'heavy', 27).width(scene.brand) / 2 + 18;
+    for (let i = 0; i < 6; i++) { // the ribbed bar you drag it by, with a gap for the title
+      for (const [from, to] of [[x + 62, x + w / 2 - half], [x + w / 2 + half, x + w - 98]]) {
+        g.fillStyle = '#ffffff';
+        g.fillRect(from, y + 18 + i * 4.6, to - from, 2.3);
+        g.fillStyle = '#7b7b7b';
+        g.fillRect(from + 2, y + 20.3 + i * 4.6, to - from, 2.3);
+      }
+    }
+    for (const [i, bx] of [x + 20, x + w - 82, x + w - 46].entries()) { // close, zoom, roll up
+      g.fillStyle = '#111111';
+      g.fillRect(bx, y + 18, 27, 27);
+      g.fillStyle = vertical(g, y + 20, y + 43, '#a9a9a9', '#f1f1f1');
+      g.fillRect(bx + 2, y + 20, 23, 23);
+      edge(bx + 3, y + 21, 21, 21, '#ffffff', '#7d7d7d', 2);
+      if (i === 1) strokes(g, '#111111', 2, [bx + 15, y + 21, bx + 15, y + 34, bx + 3, y + 34]);
+      if (i === 2) strokes(g, '#111111', 2, [bx + 4, y + 29, bx + 23, y + 29], [bx + 4, y + 34, bx + 23, y + 34]);
+    }
+    label(g, scene.brand, x + w / 2, y + 32, { size: 27, weight: 700, align: 'center', color: '#111111' });
+    edge(sx - 3.5, sy - 3.5, sw + 7, sh + 7, '#8a8a8a', '#ffffff');
+    g.fillStyle = '#111111';
+    g.fillRect(sx - 2, sy - 2, sw + 4, sh + 4);
+    cut(g, [sx, sy, sw, sh], 0);
+  },
   hypr(g, scene, f, { outer: [x, y, w, h], screen }) {
     const { glows } = scene.pal;
     const bar = 54;
@@ -430,7 +541,7 @@ const DRAW = {
 export function drawFrame(g, scene, geo, glass, lit = true) {
   const f = FRAMES[scene.frame];
   g.lineCap = 'round';
-  g.lineJoin = f === FRAMES.win95 ? 'miter' : 'round';
+  g.lineJoin = f === FRAMES.win95 || f === FRAMES.mac9 ? 'miter' : 'round';
   if (f.crt) crt(g, scene, f, geo, glass, lit);
   else DRAW[scene.frame](g, scene, f, geo);
 }
